@@ -7,12 +7,12 @@ import { isR2PdfUrl } from "@/lib/referenciel-pdf";
 export type NodeStatus = "completed" | "current" | "locked";
 
 const THEME_COLORS = [
-  "from-green-400 to-green-500 border-green-600 shadow-green-200",
-  "from-blue-400 to-blue-500 border-blue-600 shadow-blue-200",
-  "from-amber-400 to-amber-500 border-amber-600 shadow-amber-200",
-  "from-purple-400 to-purple-500 border-purple-600 shadow-purple-200",
-  "from-rose-400 to-rose-500 border-rose-600 shadow-rose-200",
-  "from-cyan-400 to-cyan-500 border-cyan-600 shadow-cyan-200",
+  "from-green-400 to-green-500 border-green-600 shadow-green-200 dark:from-green-500 dark:to-green-600 dark:border-green-800 dark:shadow-green-950/60",
+  "from-blue-400 to-blue-500 border-blue-600 shadow-blue-200 dark:from-blue-500 dark:to-blue-600 dark:border-blue-800 dark:shadow-blue-950/60",
+  "from-amber-400 to-amber-500 border-amber-600 shadow-amber-200 dark:from-amber-500 dark:to-amber-600 dark:border-amber-800 dark:shadow-amber-950/60",
+  "from-purple-400 to-purple-500 border-purple-600 shadow-purple-200 dark:from-purple-500 dark:to-purple-600 dark:border-purple-800 dark:shadow-purple-950/60",
+  "from-rose-400 to-rose-500 border-rose-600 shadow-rose-200 dark:from-rose-500 dark:to-rose-600 dark:border-rose-800 dark:shadow-rose-950/60",
+  "from-cyan-400 to-cyan-500 border-cyan-600 shadow-cyan-200 dark:from-cyan-500 dark:to-cyan-600 dark:border-cyan-800 dark:shadow-cyan-950/60",
 ];
 
 // Arbre proposé selon l'expérience déclarée à l'onboarding

@@ -35,7 +35,7 @@ export default async function PlayerProfilePage() {
   return (
     <div className="animate-fade-in mx-auto max-w-5xl py-2 md:py-4">
       <section
-        className="mb-8 flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-white shadow-xl md:p-8"
+        className="mb-8 flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-white shadow-xl md:p-8 dark:border dark:border-blue-500/25 dark:from-blue-700 dark:to-indigo-900 dark:shadow-blue-950/40"
         aria-label="Mon profil"
       >
         <div className="flex min-w-0 items-center gap-4">

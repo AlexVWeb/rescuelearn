@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -135,6 +135,27 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Palette sombre dédiée à l'espace Player (négatif bleu-ardoise harmonisé à la charte RescueLearn) */
+.dark[data-player-theme="dark"] {
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.968 0.007 247.896);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.968 0.007 247.896);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.968 0.007 247.896);
+  --primary: oklch(0.546 0.245 262.881);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.279 0.041 260.031);
+  --secondary-foreground: oklch(0.968 0.007 247.896);
+  --muted: oklch(0.279 0.041 260.031);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --accent: oklch(0.279 0.041 260.031);
+  --accent-foreground: oklch(0.968 0.007 247.896);
+  --border: oklch(0.279 0.041 260.031);
+  --input: oklch(0.372 0.044 257.287);
+  --ring: oklch(0.707 0.165 254.624);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -147,19 +168,19 @@
 /* Custom prose styling for markdown rendering */
 .prose {
   h1 {
-    @apply mt-6 mb-4 text-2xl font-black text-blue-900;
+    @apply mt-6 mb-4 text-2xl font-black text-blue-900 dark:text-blue-300;
   }
   h2 {
-    @apply mt-5 mb-3 text-xl font-extrabold text-gray-900;
+    @apply mt-5 mb-3 text-xl font-extrabold text-gray-900 dark:text-slate-100;
   }
   h3 {
-    @apply mt-4 mb-2 text-lg font-bold text-gray-800;
+    @apply mt-4 mb-2 text-lg font-bold text-gray-800 dark:text-slate-200;
   }
   h4 {
-    @apply mt-3 mb-1.5 text-base font-semibold text-gray-800;
+    @apply mt-3 mb-1.5 text-base font-semibold text-gray-800 dark:text-slate-200;
   }
   p {
-    @apply mb-3 text-sm leading-relaxed text-gray-700;
+    @apply mb-3 text-sm leading-relaxed text-gray-700 dark:text-slate-300;
   }
   ul {
     @apply mb-4 list-disc space-y-1.5 pl-6;
@@ -168,13 +189,13 @@
     @apply mb-4 list-decimal space-y-1.5 pl-6;
   }
   li {
-    @apply text-sm leading-relaxed text-gray-700;
+    @apply text-sm leading-relaxed text-gray-700 dark:text-slate-300;
     p {
       @apply mb-0 inline;
     }
   }
   strong {
-    @apply font-extrabold text-gray-900;
+    @apply font-extrabold text-gray-900 dark:text-slate-100;
   }
   em {
     @apply italic;

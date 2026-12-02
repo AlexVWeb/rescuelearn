@@ -10,6 +10,21 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "player-dark-theme",
+    title: "Thème Sombre dans l'Espace Élève",
+    description:
+      "Un mode sombre complet, fidèle à la charte RescueLearn et pensé pour le confort visuel, est désormais disponible directement depuis le menu de l'espace élève.",
+    date: "2026-12-02",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Bouton icône clair/sombre accessible à tout moment dans la barre de menu de l'espace élève.",
+      "Palette bleu-ardoise conçue pour préserver l'identité RescueLearn et garantir un contraste élevé (normes d'accessibilité WCAG).",
+      "Prise en charge complète du tableau de bord, du parcours de progression, des sessions (quiz, micro-cours, cartes mémo, vidéos), du profil et des notifications.",
+      "Préférence mémorisée automatiquement d'une visite à l'autre sans flash lumineux au chargement.",
+    ],
+  },
+  {
     id: "reinitialisation-creneaux",
     title: "Réinitialisation des Créneaux en un Clic",
     description:

@@ -264,14 +264,14 @@ export default function PlayerPage() {
             <div className="grid gap-6 md:grid-cols-2">
               {showDailyQuests && (
                 <section
-                  className="space-y-4 rounded-3xl border-2 border-gray-100 bg-white p-6 shadow-sm"
+                  className="space-y-4 rounded-3xl border-2 border-gray-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
                   aria-labelledby="quests-title-left"
                 >
                   <h2
                     id="quests-title-left"
-                    className="flex items-center gap-2 text-sm font-black tracking-wider text-gray-900 uppercase"
+                    className="flex items-center gap-2 text-sm font-black tracking-wider text-gray-900 uppercase dark:text-slate-100"
                   >
-                    <Trophy className="h-4 w-4 text-yellow-500" />
+                    <Trophy className="h-4 w-4 text-yellow-500 dark:text-yellow-400" />
                     Défis quotidiens
                     <InDevelopmentBadge />
                   </h2>
@@ -286,18 +286,18 @@ export default function PlayerPage() {
                             className={cn(
                               "text-xs font-bold",
                               quest.completed
-                                ? "text-gray-400 line-through"
-                                : "text-gray-700"
+                                ? "text-gray-400 line-through dark:text-slate-500"
+                                : "text-gray-700 dark:text-slate-200"
                             )}
                           >
                             {quest.text}
                           </span>
-                          <span className="shrink-0 text-[10px] font-black text-yellow-600">
+                          <span className="shrink-0 text-[10px] font-black text-yellow-600 dark:text-yellow-400">
                             +{quest.xp} XP
                           </span>
                         </div>
                         <div className="flex items-center gap-3">
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-slate-800">
                             <div
                               style={{
                                 width: `${(quest.progress / quest.target) * 100}%`,
@@ -305,12 +305,12 @@ export default function PlayerPage() {
                               className={cn(
                                 "h-full rounded-full transition-all duration-300",
                                 quest.completed
-                                  ? "bg-emerald-500"
-                                  : "bg-blue-600"
+                                  ? "bg-emerald-500 dark:bg-emerald-400"
+                                  : "bg-blue-600 dark:bg-blue-500"
                               )}
                             />
                           </div>
-                          <span className="shrink-0 text-[10px] font-bold text-gray-500">
+                          <span className="shrink-0 text-[10px] font-bold text-gray-500 dark:text-slate-400">
                             {quest.progress}/{quest.target}
                           </span>
                         </div>
@@ -345,30 +345,30 @@ export default function PlayerPage() {
           }
         }}
       >
-        <DialogContent className="rounded-3xl border-none bg-white p-6 shadow-xl sm:max-w-[500px]">
+        <DialogContent className="rounded-3xl border-none bg-white p-6 shadow-xl sm:max-w-[500px] dark:border dark:border-slate-800 dark:bg-slate-900">
           {dailyQuestionLoading ? (
             <div className="flex h-60 flex-col items-center justify-center gap-3">
-              <Loader2 className="h-10 w-10 animate-spin text-blue-500" />
-              <p className="text-sm font-black text-slate-500">
+              <Loader2 className="h-10 w-10 animate-spin text-blue-500 dark:text-blue-400" />
+              <p className="text-sm font-black text-slate-500 dark:text-slate-400">
                 Chargement de ton défi...
               </p>
             </div>
           ) : dailyQuestion ? (
             <div className="space-y-6">
               <DialogHeader className="text-center">
-                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950/80 dark:text-blue-300">
                   <Mail className="h-6 w-6" />
                 </div>
-                <DialogTitle className="text-2xl font-black tracking-tight text-slate-800">
+                <DialogTitle className="text-2xl font-black tracking-tight text-slate-800 dark:text-slate-100">
                   Défi Secourisme
                 </DialogTitle>
-                <DialogDescription className="mt-1 text-xs font-bold tracking-widest text-slate-400 uppercase">
+                <DialogDescription className="mt-1 text-xs font-bold tracking-widest text-slate-400 uppercase dark:text-slate-400">
                   Question Unique
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                <p className="text-base leading-snug font-bold text-slate-800">
+              <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/70">
+                <p className="text-base leading-snug font-bold text-slate-800 dark:text-slate-100">
                   {dailyQuestion.text}
                 </p>
               </div>
@@ -390,14 +390,14 @@ export default function PlayerPage() {
                         handleDailySubmit(dailyQuestion.id, optionId)
                       }
                       className={cn(
-                        "w-full cursor-pointer rounded-2xl border-2 p-4 text-left text-sm font-bold transition-all duration-200 focus:ring-2 focus:ring-blue-500 focus:outline-none",
+                        "w-full cursor-pointer rounded-2xl border-2 p-4 text-left text-sm font-bold transition-all duration-200 focus:ring-2 focus:ring-blue-500 focus:outline-none dark:focus:ring-blue-400",
                         isSelected
-                          ? "border-blue-600 bg-blue-50 text-blue-700"
-                          : "border-slate-100 bg-white text-slate-700 hover:border-blue-300",
+                          ? "border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-950/60 dark:text-blue-200"
+                          : "border-slate-100 bg-white text-slate-700 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:border-blue-500",
                         showCorrect &&
-                          "border-emerald-500 bg-emerald-50 text-emerald-800 hover:border-emerald-500",
+                          "border-emerald-500 bg-emerald-50 text-emerald-800 hover:border-emerald-500 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:border-emerald-500",
                         showWrong &&
-                          "border-rose-500 bg-rose-50 text-rose-800 hover:border-rose-500"
+                          "border-rose-500 bg-rose-50 text-rose-800 hover:border-rose-500 dark:border-rose-500 dark:bg-rose-950/60 dark:text-rose-200 dark:hover:border-rose-500"
                       )}
                     >
                       <div className="flex items-center gap-3">
@@ -405,8 +405,8 @@ export default function PlayerPage() {
                           className={cn(
                             "flex h-7 w-7 items-center justify-center rounded-full text-xs font-black",
                             isSelected
-                              ? "bg-blue-600 text-white"
-                              : "bg-slate-100 text-slate-500",
+                              ? "bg-blue-600 text-white dark:bg-blue-500"
+                              : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300",
                             showCorrect && "bg-emerald-500 text-white",
                             showWrong && "bg-rose-500 text-white"
                           )}
@@ -431,8 +431,8 @@ export default function PlayerPage() {
                   className={cn(
                     "animate-fade-in rounded-2xl border p-4 transition-all duration-350",
                     dailyFeedback.isCorrect
-                      ? "border-emerald-100 bg-emerald-50/50 text-emerald-800"
-                      : "border-rose-100 bg-rose-50/50 text-rose-800"
+                      ? "border-emerald-100 bg-emerald-50/50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200"
+                      : "border-rose-100 bg-rose-50/50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
                   )}
                 >
                   <p className="mb-1 text-xs font-black tracking-wider uppercase">
@@ -452,7 +452,7 @@ export default function PlayerPage() {
                     setDailySelectedOption(null);
                     setDailyFeedback(null);
                   }}
-                  className="w-full rounded-2xl bg-slate-900 py-6 text-sm font-black text-white shadow-sm hover:bg-slate-800"
+                  className="w-full rounded-2xl bg-slate-900 py-6 text-sm font-black text-white shadow-sm hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700"
                 >
                   Fermer
                 </Button>

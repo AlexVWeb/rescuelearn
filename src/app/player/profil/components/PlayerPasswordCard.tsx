@@ -96,17 +96,17 @@ export function PlayerPasswordCard({ email }: { email: string }) {
 
   return (
     <section className={cardClass} aria-labelledby="player-password-title">
-      <div className="pointer-events-none absolute top-0 right-0 -mt-6 -mr-6 h-24 w-24 rounded-full bg-indigo-50/60 blur-xl" />
+      <div className="pointer-events-none absolute top-0 right-0 -mt-6 -mr-6 h-24 w-24 rounded-full bg-indigo-50/60 blur-xl dark:bg-indigo-500/10" />
 
       <div className="flex items-start justify-between gap-3">
         <h2 id="player-password-title" className={titleClass}>
-          <Lock className="h-4 w-4 text-indigo-500" />
+          <Lock className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
           Mot de passe
         </h2>
         <button
           type="button"
           onClick={() => setShowPasswords(!showPasswords)}
-          className="text-slate-400 transition-colors hover:text-slate-700"
+          className="text-slate-400 transition-colors hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
           aria-label={
             showPasswords
               ? "Masquer les mots de passe"
@@ -162,12 +162,13 @@ export function PlayerPasswordCard({ email }: { email: string }) {
         </button>
       </form>
 
-      <div className="mt-6 space-y-3 border-t border-slate-100 pt-5">
-        <p className="text-[10px] font-black tracking-wider text-slate-400 uppercase">
+      <div className="mt-6 space-y-3 border-t border-slate-100 pt-5 dark:border-slate-800">
+        <p className="text-[10px] font-black tracking-wider text-slate-400 uppercase dark:text-slate-400">
           Mot de passe oublié ?
         </p>
-        <p className="text-xs font-medium text-slate-500">
-          Reçois un lien de réinitialisation à <strong>{email}</strong>.
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          Reçois un lien de réinitialisation à{" "}
+          <strong className="dark:text-slate-200">{email}</strong>.
         </p>
         <button
           type="button"

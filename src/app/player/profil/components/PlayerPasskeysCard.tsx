@@ -61,10 +61,10 @@ export function PlayerPasskeysCard() {
 
   return (
     <section className={cardClass} aria-labelledby="player-passkeys-title">
-      <div className="pointer-events-none absolute top-0 right-0 -mt-6 -mr-6 h-24 w-24 rounded-full bg-emerald-50/60 blur-xl" />
+      <div className="pointer-events-none absolute top-0 right-0 -mt-6 -mr-6 h-24 w-24 rounded-full bg-emerald-50/60 blur-xl dark:bg-emerald-500/10" />
 
       <h2 id="player-passkeys-title" className={titleClass}>
-        <Fingerprint className="h-4 w-4 text-emerald-500" />
+        <Fingerprint className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
         Passkeys
       </h2>
       <p className={descriptionClass}>
@@ -75,23 +75,23 @@ export function PlayerPasskeysCard() {
       <div className="mt-5 space-y-2">
         {isPending ? (
           <div className="flex justify-center py-4">
-            <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
+            <Loader2 className="h-5 w-5 animate-spin text-blue-500 dark:text-blue-400" />
           </div>
         ) : passkeys && passkeys.length > 0 ? (
           passkeys.map((pk) => (
             <div
               key={pk.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-100 p-3"
+              className="flex items-center justify-between gap-3 rounded-2xl border-2 border-slate-100 p-3 dark:border-slate-800 dark:bg-slate-800/40"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/80 dark:text-emerald-300">
                   <KeyRound className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-black text-slate-800">
+                  <p className="truncate text-sm font-black text-slate-800 dark:text-slate-100">
                     {pk.name || "Passkey"}
                   </p>
-                  <p className="text-[10px] font-bold text-slate-400">
+                  <p className="text-[10px] font-bold text-slate-400 dark:text-slate-400">
                     Ajoutée le{" "}
                     {new Date(pk.createdAt).toLocaleDateString("fr-FR")}
                   </p>
@@ -102,7 +102,7 @@ export function PlayerPasskeysCard() {
                 <AlertDialogTrigger asChild>
                   <button
                     type="button"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-300"
                     aria-label="Supprimer la passkey"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -129,7 +129,7 @@ export function PlayerPasskeysCard() {
             </div>
           ))
         ) : (
-          <p className="rounded-2xl border-2 border-dashed border-slate-100 p-4 text-center text-xs font-bold text-slate-400">
+          <p className="rounded-2xl border-2 border-dashed border-slate-100 p-4 text-center text-xs font-bold text-slate-400 dark:border-slate-800 dark:text-slate-400">
             Aucune passkey enregistrée.
           </p>
         )}
