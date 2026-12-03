@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   SHARED_TEMPLATE_KEY,
   type DocumentTemplateKey,
@@ -15,13 +17,15 @@ import {
   type OrganismeTemplatesClientData,
 } from "@/lib/document-builder/runtime";
 import { documentTemplateSections } from "@/lib/documents/catalog";
+import { federationLabel } from "@/lib/documents/federations";
 import {
-  missingFederationDocuments,
+  TEMPLATE_DELIVERY_DAYS,
+  buildTemplateRequestMailto,
+  hasOfficialFederationVariant,
   type DocumentOrganisme,
 } from "@/lib/documents/registry";
-import { MissingTemplatesAlert } from "@/app/admin/training/sessions/[id]/components/close/missing-templates-alert";
 import { SharedBrandingCard } from "./shared-branding-card";
-import { MissingTemplateCard, TemplateCard } from "./template-card";
+import { TemplateCard } from "./template-card";
 import {
   TemplateBuilderDialog,
   type BuilderTarget,
@@ -158,44 +162,59 @@ export function TemplatesTab({
         onCustomize={() => setBuilderTarget({ kind: "shared" })}
       />
 
-      {missingFederationDocuments(organisme.federation) && (
-        <MissingTemplatesAlert organisme={organisme} />
-      )}
-
       {sections.map((section) => (
         <section key={section.id} className="space-y-3">
           <h2 className="text-base font-semibold">{section.title}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {section.templates.map((template) =>
-              template.available ? (
-                <TemplateCard
-                  key={template.id}
-                  template={template}
-                  context={context}
-                  canCustomize={isCustomizableTemplate(template.id)}
-                  isCustomized={isTemplateCustomized(
-                    templatesData.templates,
-                    template.id
-                  )}
-                  usesSharedBranding={
-                    isChromeCustomizableTemplate(template.id) &&
-                    templatesData.shared !== null
-                  }
-                  onCustomize={() =>
-                    setBuilderTarget({ kind: "template", template })
-                  }
-                />
-              ) : (
-                <MissingTemplateCard
-                  key={template.id}
-                  template={template}
-                  organisme={organisme}
-                />
-              )
-            )}
+            {section.templates.map((template) => (
+              <TemplateCard
+                key={template.id}
+                template={template}
+                context={context}
+                canCustomize={isCustomizableTemplate(template.id)}
+                isCustomized={isTemplateCustomized(
+                  templatesData.templates,
+                  template.id
+                )}
+                usesSharedBranding={
+                  isChromeCustomizableTemplate(template.id) &&
+                  templatesData.shared !== null
+                }
+                onCustomize={() =>
+                  setBuilderTarget({ kind: "template", template })
+                }
+              />
+            ))}
           </div>
         </section>
       ))}
+
+      {!hasOfficialFederationVariant(organisme.federation) && (
+        <div
+          data-testid="federation-variant-callout"
+          className="bg-muted/30 flex flex-col items-start justify-between gap-3 rounded-lg border border-dashed p-4 sm:flex-row sm:items-center"
+        >
+          <div className="space-y-1">
+            <p className="text-sm font-medium">
+              {federationLabel(organisme.federation, organisme.federationName)
+                ? `Votre fédération (${federationLabel(organisme.federation, organisme.federationName)}) impose une trame spécifique ?`
+                : "Votre fédération impose une trame réglementaire spécifique ?"}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Tous les modèles ci-dessus sont déjà prêts à l&apos;emploi et
+              personnalisables. Si vous avez besoin d&apos;un fond réglementaire
+              propre à votre fédération, envoyez-nous vos documents officiels
+              pour intégration sous {TEMPLATE_DELIVERY_DAYS} jours ouvrés.
+            </p>
+          </div>
+          <Button asChild size="sm" variant="outline" className="shrink-0">
+            <a href={buildTemplateRequestMailto(organisme)}>
+              <Mail className="mr-2 h-4 w-4" />
+              Envoyer nos modèles
+            </a>
+          </Button>
+        </div>
+      )}
 
       <TemplateBuilderDialog
         open={builderTarget !== null}

@@ -1,7 +1,7 @@
 import { federationLabel, type Federation } from "./federations";
 import {
   availableDocuments,
-  FEDERATION_SPECIFIC,
+  hasOfficialFederationVariant,
   type DocumentKey,
 } from "./registry";
 
@@ -32,17 +32,19 @@ export type DocumentTemplate = {
   formation: TemplateFormation;
   /** Page montrée en miniature et à l'ouverture (1 par défaut) */
   page?: number;
-  /** Faux : modèle de fédération pas encore intégré pour cet organisme */
+  /** Toujours vrai : tous les modèles standards sont disponibles et personnalisables. */
   available: boolean;
+  /** Libellé discret lorsque la trame officielle de la fédération est active. */
+  variantLabel?: string;
 };
 
 export type TemplateSection = {
-  id: "communs" | "psc" | "pse" | "federation";
+  id: "communs" | "psc" | "pse";
   title: string;
   templates: DocumentTemplate[];
 };
 
-const TEMPLATES: Omit<DocumentTemplate, "available">[] = [
+const TEMPLATES: Omit<DocumentTemplate, "available" | "variantLabel">[] = [
   {
     id: "emargement",
     document: "emargement",
@@ -55,6 +57,13 @@ const TEMPLATES: Omit<DocumentTemplate, "available">[] = [
     document: "attestation",
     title: "Attestation de fin de formation",
     description: "Remise à chaque stagiaire à l'issue de la formation.",
+    formation: "Commun",
+  },
+  {
+    id: "pv",
+    document: "pv",
+    title: "PV de formation",
+    description: "Procès-verbal avec l'issue de chaque stagiaire.",
     formation: "Commun",
   },
   {
@@ -101,52 +110,39 @@ const TEMPLATES: Omit<DocumentTemplate, "available">[] = [
     formation: "PSE2",
     page: 2,
   },
-  {
-    id: "pv",
-    document: "pv",
-    title: "PV de formation",
-    description: "Procès-verbal avec l'issue de chaque stagiaire.",
-    formation: "Commun",
-  },
 ];
-
-const isFederationSpecific = (t: { document: DocumentKey }) =>
-  FEDERATION_SPECIFIC.includes(t.document);
 
 export function documentTemplateSections(
   federation: Federation | null,
   federationName: string | null
 ): TemplateSection[] {
   const available = new Set(availableDocuments(federation));
-  const templates = TEMPLATES.map((t) => ({
+  const fedLabel = federationLabel(federation, federationName);
+  const templates: DocumentTemplate[] = TEMPLATES.map((t) => ({
     ...t,
     available: available.has(t.document),
+    ...(fedLabel && hasOfficialFederationVariant(federation, t.document)
+      ? { variantLabel: fedLabel }
+      : {}),
   }));
-  const generic = templates.filter((t) => !isFederationSpecific(t));
-  const label = federationLabel(federation, federationName);
 
   return [
     {
       id: "communs",
       title: "Documents communs",
-      templates: generic.filter((t) => t.formation === "Commun"),
+      templates: templates.filter((t) => t.formation === "Commun"),
     },
     {
       id: "psc",
       title: "PSC",
-      templates: generic.filter((t) => t.formation === "PSC"),
+      templates: templates.filter((t) => t.formation === "PSC"),
     },
     {
       id: "pse",
       title: "PSE",
-      templates: generic.filter(
+      templates: templates.filter(
         (t) => t.formation === "PSE1" || t.formation === "PSE2"
       ),
-    },
-    {
-      id: "federation",
-      title: label ? `Modèles ${label}` : "Modèles de fédération",
-      templates: templates.filter(isFederationSpecific),
     },
   ];
 }

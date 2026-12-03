@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileX, Loader2, Mail, Paintbrush } from "lucide-react";
+import { Download, Loader2, Paintbrush } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,11 +15,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { logger } from "@/lib/logger";
 import type { DocumentTemplate } from "@/lib/documents/catalog";
-import {
-  buildTemplateRequestMailto,
-  TEMPLATE_DELIVERY_DAYS,
-  type DocumentOrganisme,
-} from "@/lib/documents/registry";
 import { PdfThumbnail } from "./pdf-thumbnail";
 import {
   computeTemplatePreviewCacheKey,
@@ -267,38 +262,5 @@ function TemplatePreviewDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function MissingTemplateCard({
-  template,
-  organisme,
-}: {
-  template: DocumentTemplate;
-  organisme: DocumentOrganisme;
-}) {
-  return (
-    <div className="bg-muted/20 overflow-hidden rounded-lg border border-dashed">
-      <div className="text-muted-foreground flex aspect-[3/4] flex-col items-center justify-center gap-3 border-b border-dashed p-4 text-center">
-        <FileX className="h-8 w-8" />
-        <p className="text-xs">
-          Modèle non disponible pour votre fédération. Intégré sous{" "}
-          {TEMPLATE_DELIVERY_DAYS} jours ouvrés après réception.
-        </p>
-        <Button asChild size="sm" variant="outline">
-          <a href={buildTemplateRequestMailto(organisme)}>
-            <Mail className="mr-2 h-4 w-4" />
-            Envoyer mes modèles
-          </a>
-        </Button>
-      </div>
-      <div className="space-y-1.5 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-sm font-medium">{template.title}</span>
-          <TemplateBadges template={template} />
-        </div>
-        <p className="text-muted-foreground text-xs">{template.description}</p>
-      </div>
-    </div>
   );
 }

@@ -224,8 +224,8 @@ describe("TemplatesTab (Lot 4)", () => {
     expect(attBuilder.getAttribute("data-key")).toBe("attestation");
     expect(attBuilder.getAttribute("data-mode")).toBe("full-page");
 
-    // Le dernier modèle affiché est le PV de formation (section fédération, mode chrome)
-    fireEvent.click(customizeButtons[customizeButtons.length - 1]);
+    // Le 3e modèle dans "Documents communs" est le PV de formation (mode chrome)
+    fireEvent.click(customizeButtons[2]);
 
     const builder = await screen.findByTestId("mock-document-builder");
     expect(builder.getAttribute("data-key")).toBe("pv");
@@ -238,5 +238,25 @@ describe("TemplatesTab (Lot 4)", () => {
         templateKey: "pv",
       });
     });
+
+    // Croix Blanche a déjà une trame officielle -> pas d'encart de demande
+    expect(screen.queryByTestId("federation-variant-callout")).toBeNull();
+  });
+
+  it("affiche tous les 9 modèles (dont le PV) et un encart discret pour une fédération sans variante dédiée", async () => {
+    render(
+      <TemplatesTab
+        organismeId="org-2"
+        organisme={{ ...BASE_ORGANISME, federation: "FFSS" }}
+        logoBase64={null}
+        initialTemplatesData={BASE_DATA}
+      />
+    );
+
+    expect(await screen.findByTestId("thumb-PV de formation")).toBeTruthy();
+    expect(
+      screen.getAllByRole("button", { name: /^Personnaliser$/i })
+    ).toHaveLength(9);
+    expect(screen.getByTestId("federation-variant-callout")).toBeTruthy();
   });
 });

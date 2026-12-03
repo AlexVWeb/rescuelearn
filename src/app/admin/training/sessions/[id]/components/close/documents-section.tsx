@@ -34,11 +34,9 @@ import { generateEmargementPDF } from "../../../../lib/pdf-emargement";
 import type { Inscription, Slot } from "../../../../types";
 import type { AttestationSigning } from "@/app/admin/training/actions";
 import { AttestationsPublication } from "./attestations-publication";
-import { MissingTemplatesAlert } from "./missing-templates-alert";
 import {
   availableDocuments,
   documentHeaderLines,
-  missingFederationDocuments,
   type DocumentKey,
   type DocumentOrganisme,
 } from "@/lib/documents/registry";
@@ -292,9 +290,6 @@ export function DocumentsSection({
 
   return (
     <div className="space-y-6">
-      {missingFederationDocuments(organisme.federation) && (
-        <MissingTemplatesAlert organisme={organisme} />
-      )}
       <AttestationsPublication
         sessionId={session.id}
         publishedAt={session.attestationsPublishedAt}

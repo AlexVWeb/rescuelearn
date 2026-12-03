@@ -22,6 +22,7 @@ export const changelogData: ChangelogItem[] = [
       "Personnalisation modèle par modèle avec calque libre : visualisez le fond réglementaire verrouillé en arrière-plan et placez librement par-dessus vos cadres de signature, noms de formateurs, dates et tampons (avec ciblage de page sur les documents multi-pages comme le PV et la feuille d'émargement).",
       "Checklist de conformité par document : vérifiez en un coup d'œil les signatures et variables attendues sur chaque modèle, placez les éléments manquants en un clic et bénéficiez d'une protection automatique sur les documents signés électroniquement.",
       "Attestation de fin de formation entièrement libre : déplacez et ajustez librement tous les blocs sur la page A4 avec des variables automatiques (stagiaire, session, formateur, organisme) et la zone de signature électronique.",
+      "Tous les modèles accessibles à toutes les associations : l'ensemble des 9 documents (dont le PV de formation) est désormais disponible et personnalisable quelle que soit votre fédération, avec la possibilité de nous transmettre une trame réglementaire fédérale dédiée si besoin.",
       "Aperçu PDF temps réel, guides magnétiques d'alignement, raccourcis clavier et réinitialisation par défaut en un clic.",
     ],
   },
