@@ -1,8 +1,8 @@
 import { pdf } from "@react-pdf/renderer";
 import dayjs from "dayjs";
 import { AttestationDocument } from "@/app/admin/training/lib/pdf-attestation-fin-formation-psc-export";
-import { buildEmargementPDF } from "@/app/admin/training/lib/pdf-emargement";
-import { buildAllFichesEvaluationPDF } from "@/app/admin/training/lib/pdf-fiche-evaluation-formative-PSC";
+import { EmargementDocument } from "@/app/admin/training/lib/pdf-emargement";
+import { FicheEvaluationDocument } from "@/app/admin/training/lib/pdf-fiche-evaluation-formative-PSC";
 import { MultipleFiseDocument } from "@/app/admin/training/lib/pdf-fise";
 import type { Inscription, Slot } from "@/app/admin/training/types";
 import { PvDocument } from "@/lib/documents/croix-blanche/pdf-pv";
@@ -11,13 +11,28 @@ import {
   documentHeaderLines,
   type DocumentOrganisme,
 } from "@/lib/documents/registry";
+import type {
+  FullPageTemplateLayout,
+  ResolvedChromeConfig,
+} from "@/lib/document-builder";
+import {
+  buildSessionTemplateVariables,
+  resolveEffectiveChromeForRender,
+  resolveEffectiveFullPageForRender,
+  type OrganismeTemplatesClientData,
+} from "@/lib/document-builder/runtime";
 
 // Aperçus des modèles : vrais générateurs, données de session fictives,
-// mais logo et en-tête réels de l'organisme.
+// mais logo, en-tête et charte réels de l'organisme.
 
 export type PreviewContext = {
   organisme: DocumentOrganisme;
   logoBase64: string | null;
+  templatesData?: OrganismeTemplatesClientData;
+  /** Surcharge de charte temporaire utilisée par « Aperçu PDF réel » dans le Builder. */
+  chromeOverride?: ResolvedChromeConfig;
+  /** Surcharge page complète temporaire utilisée par « Aperçu PDF réel » dans le Builder. */
+  fullPageOverride?: FullPageTemplateLayout;
 };
 
 const SESSION_ID = "apercu";
@@ -95,34 +110,87 @@ function sampleSession(type: string, location: string) {
 /** PDF d'aperçu d'un modèle, généré dans le navigateur. */
 export async function buildTemplatePreview(
   id: TemplateId,
-  { organisme, logoBase64 }: PreviewContext
+  {
+    organisme,
+    logoBase64,
+    templatesData,
+    chromeOverride,
+    fullPageOverride,
+  }: PreviewContext
 ): Promise<Blob> {
   const location = organisme.city || "Lieu de la formation";
   const inscriptions = sampleInscriptions();
   const headerLines = documentHeaderLines(organisme);
+  const templateConfig =
+    chromeOverride ?? resolveEffectiveChromeForRender(templatesData, id);
+  const templateAssets = templatesData?.assetsBase64;
+  const orgVars = templatesData?.organismeVariables ?? {
+    "organisme.name": organisme.name,
+    "organisme.city": organisme.city?.trim() ?? "",
+    "organisme.headerText": headerLines.join("\n"),
+  };
 
   switch (id) {
-    case "emargement":
-      return buildEmargementPDF(
-        sampleSession("PSC", location),
-        sampleSlots(),
-        inscriptions
-      ).output("blob");
-    case "fiche-formative":
-      return buildAllFichesEvaluationPDF(
-        sampleSession("PSC", location),
-        inscriptions.slice(0, 1),
-        FORMATEUR,
-        logoBase64
-      ).output("blob");
-    case "attestation":
+    case "emargement": {
+      const session = sampleSession("PSC", location);
+      return pdf(
+        <EmargementDocument
+          session={session}
+          slots={session.slots}
+          inscriptions={inscriptions}
+          organismeLogoBase64={logoBase64}
+          templateConfig={templateConfig}
+          templateAssets={templateAssets}
+          templateVariables={buildSessionTemplateVariables(
+            orgVars,
+            session,
+            FORMATEUR,
+            {
+              equipePedagogique: ["Durand Paul", "Bernard Claire"],
+              responsablePedagogique: "Paul Durand",
+            }
+          )}
+        />
+      ).toBlob();
+    }
+    case "fiche-formative": {
+      const session = sampleSession("PSC", location);
+      return pdf(
+        <FicheEvaluationDocument
+          session={session}
+          inscriptions={inscriptions.slice(0, 1)}
+          formateur={FORMATEUR}
+          organismeLogoBase64={logoBase64}
+          templateConfig={templateConfig}
+          templateAssets={templateAssets}
+          templateVariables={buildSessionTemplateVariables(
+            orgVars,
+            session,
+            FORMATEUR,
+            {
+              equipePedagogique: ["Durand Paul", "Bernard Claire"],
+              responsablePedagogique: "Paul Durand",
+            }
+          )}
+        />
+      ).toBlob();
+    }
+    case "attestation": {
+      const templateLayout =
+        fullPageOverride ??
+        resolveEffectiveFullPageForRender(templatesData, "attestation");
       return pdf(
         <AttestationDocument
           session={sampleSession("PSC", location)}
           inscriptions={inscriptions.slice(0, 1)}
           formateur={FORMATEUR}
+          templateLayout={templateLayout}
+          logoBase64={logoBase64}
+          templateAssets={templateAssets}
+          organismeVariables={orgVars}
         />
       ).toBlob();
+    }
     case "fise-psc":
     case "fise-pse1":
     case "fise-pse2":
@@ -135,25 +203,67 @@ export async function buildTemplatePreview(
         "grille-pse1": "PSE1",
         "grille-pse2": "PSE2",
       }[id];
+      const isGrille = id === "grille-pse1" || id === "grille-pse2";
+      const page1Config = isGrille
+        ? resolveEffectiveChromeForRender(
+            templatesData,
+            id === "grille-pse1" ? "fise-pse1" : "fise-pse2"
+          )
+        : templateConfig;
+      const page2Config = isGrille
+        ? templateConfig
+        : id === "fise-pse1" || id === "fise-pse2"
+          ? resolveEffectiveChromeForRender(
+              templatesData,
+              id === "fise-pse1" ? "grille-pse1" : "grille-pse2"
+            )
+          : undefined;
+      const session = sampleSession(type, location);
       return pdf(
         <MultipleFiseDocument
-          session={sampleSession(type, location)}
+          session={session}
           inscriptions={inscriptions.slice(0, 1)}
           formateur={FORMATEUR}
           responsablePedagogique="Paul Durand"
           organismeLogoBase64={logoBase64}
           headerLines={headerLines}
+          templateConfig={page1Config}
+          grilleTemplateConfig={page2Config}
+          templateAssets={templateAssets}
+          templateVariables={buildSessionTemplateVariables(
+            orgVars,
+            session,
+            FORMATEUR,
+            {
+              equipePedagogique: ["Durand Paul", "Bernard Claire"],
+              responsablePedagogique: "Paul Durand",
+            }
+          )}
         />
       ).toBlob();
     }
-    case "pv":
+    case "pv": {
+      const session = sampleSession("PSC", location);
       return pdf(
         <PvDocument
-          session={sampleSession("PSC", location)}
+          session={session}
           inscriptions={inscriptions}
           formateur={FORMATEUR}
           headerLines={headerLines}
+          organismeLogoBase64={logoBase64}
+          templateConfig={templateConfig}
+          templateAssets={templateAssets}
+          templateVariables={buildSessionTemplateVariables(
+            orgVars,
+            session,
+            FORMATEUR,
+            {
+              equipePedagogique: ["Durand Paul", "Bernard Claire"],
+              responsablePedagogique: "Paul Durand",
+            }
+          )}
         />
       ).toBlob();
+    }
   }
 }

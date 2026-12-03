@@ -24,6 +24,7 @@ import { boardKey } from "../[id]/components/groups/board-utils";
 import { ResultsSection } from "../[id]/components/close/results-section";
 import { DocumentsSection } from "../[id]/components/close/documents-section";
 import type { DocumentOrganisme } from "@/lib/documents/registry";
+import type { OrganismeTemplatesClientData } from "@/lib/document-builder/runtime";
 import { SupportsTab } from "../[id]/components/supports/supports-tab";
 import {
   WelcomeSection,
@@ -75,6 +76,7 @@ interface SessionWorkspaceProps {
   hiddenSections: SessionSection[];
   organismeLogoBase64?: string | null;
   organisme: DocumentOrganisme;
+  documentTemplates?: OrganismeTemplatesClientData;
 }
 
 // Fondu court à l'affichage d'un panneau, désactivé si mouvement réduit
@@ -93,6 +95,7 @@ export function SessionWorkspace({
   hiddenSections,
   organismeLogoBase64,
   organisme,
+  documentTemplates,
 }: SessionWorkspaceProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -259,6 +262,9 @@ export function SessionWorkspace({
         sessionStatus={session.status}
         slots={slots}
         inscriptions={inscriptions}
+        formateur={formateur}
+        organismeLogoBase64={organismeLogoBase64}
+        documentTemplates={documentTemplates}
       />
     ),
     resultats: (
@@ -296,6 +302,7 @@ export function SessionWorkspace({
         }
         organismeLogoBase64={organismeLogoBase64}
         organisme={organisme}
+        documentTemplates={documentTemplates}
       />
     ),
     evaluations: <EvaluationsSection evaluations={evaluations} />,

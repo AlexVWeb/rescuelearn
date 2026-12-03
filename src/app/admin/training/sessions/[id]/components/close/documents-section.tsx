@@ -42,6 +42,14 @@ import {
   type DocumentKey,
   type DocumentOrganisme,
 } from "@/lib/documents/registry";
+import {
+  buildSessionTemplateVariables,
+  fiseTemplateIdForSessionType,
+  grilleTemplateIdForSessionType,
+  resolveEffectiveChromeForRender,
+  resolveEffectiveFullPageForRender,
+  type OrganismeTemplatesClientData,
+} from "@/lib/document-builder/runtime";
 
 interface DocumentsSectionProps {
   session: {
@@ -63,6 +71,7 @@ interface DocumentsSectionProps {
   responsablePedagogique?: string;
   organismeLogoBase64?: string | null;
   organisme: DocumentOrganisme;
+  documentTemplates?: OrganismeTemplatesClientData;
 }
 
 export function DocumentsSection({
@@ -74,6 +83,7 @@ export function DocumentsSection({
   responsablePedagogique,
   organismeLogoBase64,
   organisme,
+  documentTemplates,
 }: DocumentsSectionProps) {
   // PDF en cours de génération : clé du document ou id d'une inscription
   const [generating, setGenerating] = useState<string | null>(null);
@@ -99,17 +109,71 @@ export function DocumentsSection({
   }
 
   const headerLines = documentHeaderLines(organisme);
+  const templateAssets = documentTemplates?.assetsBase64;
+  const fiseTemplateConfig = resolveEffectiveChromeForRender(
+    documentTemplates,
+    fiseTemplateIdForSessionType(session.type)
+  );
+  const grilleTemplateId = grilleTemplateIdForSessionType(session.type);
+  const grilleTemplateConfig = grilleTemplateId
+    ? resolveEffectiveChromeForRender(documentTemplates, grilleTemplateId)
+    : undefined;
+  const pvTemplateConfig = resolveEffectiveChromeForRender(
+    documentTemplates,
+    "pv"
+  );
+  const ficheFormativeTemplateConfig = resolveEffectiveChromeForRender(
+    documentTemplates,
+    "fiche-formative"
+  );
+  const emargementTemplateConfig = resolveEffectiveChromeForRender(
+    documentTemplates,
+    "emargement"
+  );
+  const attestationTemplateLayout = resolveEffectiveFullPageForRender(
+    documentTemplates,
+    "attestation"
+  );
+  const orgVars = documentTemplates?.organismeVariables ?? {
+    "organisme.name": organisme.name,
+    "organisme.city": organisme.city?.trim() ?? "",
+    "organisme.headerText": headerLines.join("\n"),
+  };
+  const attestationTemplateOptions = attestationTemplateLayout
+    ? {
+        templateLayout: attestationTemplateLayout,
+        logoBase64: organismeLogoBase64,
+        templateAssets,
+        organismeVariables: orgVars,
+      }
+    : undefined;
+  const sessionTemplateVariables = buildSessionTemplateVariables(
+    orgVars,
+    session,
+    formateur,
+    { equipePedagogique, responsablePedagogique }
+  );
 
   function downloadPv() {
     const times = session.slots.map((s) => new Date(s.date).getTime());
+    const pvSession = {
+      ...session,
+      endDate: times.length > 0 ? new Date(Math.max(...times)) : null,
+    };
     return downloadPvPDF({
-      session: {
-        ...session,
-        endDate: times.length > 0 ? new Date(Math.max(...times)) : null,
-      },
+      session: pvSession,
       inscriptions,
       formateur,
       headerLines,
+      organismeLogoBase64,
+      templateConfig: pvTemplateConfig,
+      templateAssets,
+      templateVariables: buildSessionTemplateVariables(
+        orgVars,
+        pvSession,
+        formateur,
+        { equipePedagogique, responsablePedagogique }
+      ),
     });
   }
 
@@ -137,7 +201,13 @@ export function DocumentsSection({
           ? "Ajoutez d'abord des créneaux au programme."
           : "Présences par créneau, à signer ou à archiver.",
       disabled: empty || session.slots.length === 0,
-      run: () => generateEmargementPDF(session, session.slots, inscriptions),
+      run: () =>
+        generateEmargementPDF(session, session.slots, inscriptions, {
+          organismeLogoBase64,
+          templateConfig: emargementTemplateConfig,
+          templateAssets,
+          templateVariables: sessionTemplateVariables,
+        }),
     },
     {
       key: "all-fise",
@@ -155,6 +225,10 @@ export function DocumentsSection({
           responsablePedagogique,
           organismeLogoBase64,
           headerLines,
+          templateConfig: fiseTemplateConfig,
+          grilleTemplateConfig,
+          templateAssets,
+          templateVariables: sessionTemplateVariables,
         }),
     },
     signing.signature
@@ -179,7 +253,13 @@ export function DocumentsSection({
               ? `${withResult.length} stagiaire${withResult.length > 1 ? "s" : ""} avec un résultat saisi.`
               : "Saisissez d'abord les résultats dans l'onglet Résultats.",
           disabled: withResult.length === 0,
-          run: () => generateAllAttestationsPDF(session, withResult, formateur),
+          run: () =>
+            generateAllAttestationsPDF(
+              session,
+              withResult,
+              formateur,
+              attestationTemplateOptions
+            ),
         },
     ...(isPSC
       ? [
@@ -195,7 +275,12 @@ export function DocumentsSection({
                 session,
                 inscriptions,
                 formateur,
-                organismeLogoBase64
+                organismeLogoBase64,
+                {
+                  templateConfig: ficheFormativeTemplateConfig,
+                  templateAssets,
+                  templateVariables: sessionTemplateVariables,
+                }
               ),
           },
         ]
@@ -299,7 +384,8 @@ export function DocumentsSection({
                             generateAttestationPDF(
                               session,
                               inscription,
-                              formateur
+                              formateur,
+                              attestationTemplateOptions
                             )
                           );
                         }}
@@ -331,6 +417,10 @@ export function DocumentsSection({
                               responsablePedagogique,
                               organismeLogoBase64,
                               headerLines,
+                              templateConfig: fiseTemplateConfig,
+                              grilleTemplateConfig,
+                              templateAssets,
+                              templateVariables: sessionTemplateVariables,
                             })
                           )
                         }
@@ -349,11 +439,18 @@ export function DocumentsSection({
                           size="sm"
                           disabled={generating !== null}
                           onClick={() =>
-                            generateFicheEvaluationPDF(
-                              session,
-                              inscription,
-                              formateur,
-                              organismeLogoBase64
+                            generate(`${inscription.id}-fiche`, () =>
+                              generateFicheEvaluationPDF(
+                                session,
+                                inscription,
+                                formateur,
+                                organismeLogoBase64,
+                                {
+                                  templateConfig: ficheFormativeTemplateConfig,
+                                  templateAssets,
+                                  templateVariables: sessionTemplateVariables,
+                                }
+                              )
                             )
                           }
                           aria-label={`Fiche d'évaluation de ${name}`}

@@ -10,6 +10,22 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "document-builder-modeles",
+    title: "Éditeur Visuel des Modèles de Documents",
+    description:
+      "Chaque organisme de formation peut désormais personnaliser visuellement ses modèles de documents (en-têtes, logos, pieds de page, couleurs et mise en page complète des attestations) directement depuis son espace.",
+    date: "2026-12-03",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Charte partagée : définissez une seule fois votre en-tête (logo organisme, logos secondaires comme Qualiopi ou fédération, coordonnées), votre pied de page, vos couleurs et votre police pour tous vos documents.",
+      "Personnalisation modèle par modèle avec calque libre : visualisez le fond réglementaire verrouillé en arrière-plan et placez librement par-dessus vos cadres de signature, noms de formateurs, dates et tampons (avec ciblage de page sur les documents multi-pages comme le PV et la feuille d'émargement).",
+      "Checklist de conformité par document : vérifiez en un coup d'œil les signatures et variables attendues sur chaque modèle, placez les éléments manquants en un clic et bénéficiez d'une protection automatique sur les documents signés électroniquement.",
+      "Attestation de fin de formation entièrement libre : déplacez et ajustez librement tous les blocs sur la page A4 avec des variables automatiques (stagiaire, session, formateur, organisme) et la zone de signature électronique.",
+      "Aperçu PDF temps réel, guides magnétiques d'alignement, raccourcis clavier et réinitialisation par défaut en un clic.",
+    ],
+  },
+  {
     id: "player-dark-theme",
     title: "Thème Sombre dans l'Espace Élève",
     description:

@@ -6,6 +6,11 @@ import { Download, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Slot, Inscription } from "../../../../types";
 import { generateEmargementPDF } from "../../../../lib/pdf-emargement";
+import {
+  buildSessionTemplateVariables,
+  resolveEffectiveChromeForRender,
+  type OrganismeTemplatesClientData,
+} from "@/lib/document-builder/runtime";
 import { useEmargement } from "./hooks/use-emargement";
 import { EmargementTable } from "./components/emargement-table";
 import { StatusLegend } from "./components/status-legend";
@@ -18,6 +23,9 @@ export interface EmargementTabProps {
   sessionStatus?: string;
   slots: Slot[];
   inscriptions: Inscription[];
+  formateur?: { lastName: string | null; firstName: string | null };
+  organismeLogoBase64?: string | null;
+  documentTemplates?: OrganismeTemplatesClientData;
 }
 
 export function EmargementTab({
@@ -28,6 +36,9 @@ export function EmargementTab({
   sessionStatus,
   slots,
   inscriptions,
+  formateur,
+  organismeLogoBase64,
+  documentTemplates,
 }: EmargementTabProps) {
   const isClosed = sessionStatus === "terminée" || sessionStatus === "annulée";
 
@@ -103,17 +114,32 @@ export function EmargementTab({
           )}
           <Button
             variant="outline"
-            onClick={() =>
-              generateEmargementPDF(
-                {
-                  title: sessionTitle,
-                  location: sessionLocation,
-                  type: sessionType,
-                },
+            onClick={() => {
+              const emargementSession = {
+                title: sessionTitle,
+                location: sessionLocation,
+                type: sessionType,
                 slots,
-                inscriptions
-              )
-            }
+              };
+              void generateEmargementPDF(
+                emargementSession,
+                slots,
+                inscriptions,
+                {
+                  organismeLogoBase64,
+                  templateConfig: resolveEffectiveChromeForRender(
+                    documentTemplates,
+                    "emargement"
+                  ),
+                  templateAssets: documentTemplates?.assetsBase64,
+                  templateVariables: buildSessionTemplateVariables(
+                    documentTemplates?.organismeVariables,
+                    emargementSession,
+                    formateur
+                  ),
+                }
+              );
+            }}
           >
             <Download className="mr-2 h-4 w-4" /> Exporter PDF
           </Button>
