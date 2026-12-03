@@ -13,6 +13,11 @@ import {
 import { toPdfFormateur } from "../../lib/formateurs";
 import { getLogoAsBase64 } from "@/lib/organisme-logo";
 import { isModuleActive } from "@/lib/organisme-modules/service";
+import {
+  buildOrganismeTemplateVariables,
+  getOrganismeTemplatesData,
+} from "@/lib/document-builder/service";
+import type { OrganismeTemplatesClientData } from "@/lib/document-builder/runtime";
 import type { DocumentOrganisme } from "@/lib/documents/registry";
 import { notFound } from "next/navigation";
 import { SessionWorkspace } from "../components/session-workspace";
@@ -42,6 +47,7 @@ export default async function SessionDetailsPage({
   let evaluationActive = false;
   let organismeLogoBase64: string | null = null;
   let documentOrganisme: DocumentOrganisme | null = null;
+  let documentTemplates: OrganismeTemplatesClientData | undefined;
   try {
     [
       session,
@@ -66,8 +72,14 @@ export default async function SessionDetailsPage({
       session.formateurs.map((f) => f.user),
       formateur
     );
-    evaluationActive = await isModuleActive(session.organismeId, "evaluation");
-    const organisme = await getMonOrganisme();
+    const [evalActive, organisme, loadedTemplates] = await Promise.all([
+      isModuleActive(session.organismeId, "evaluation"),
+      getMonOrganisme(),
+      getOrganismeTemplatesData(session.organismeId, {
+        assetsBase64Mode: "referenced",
+      }),
+    ]);
+    evaluationActive = evalActive;
     if (organisme) {
       documentOrganisme = {
         name: organisme.name,
@@ -75,6 +87,13 @@ export default async function SessionDetailsPage({
         federation: organisme.federation,
         federationName: organisme.federationName,
         documentHeader: organisme.documentHeader,
+      };
+      documentTemplates = {
+        shared: loadedTemplates.shared,
+        templates: loadedTemplates.templates,
+        assets: loadedTemplates.assets,
+        assetsBase64: loadedTemplates.assetsBase64,
+        organismeVariables: buildOrganismeTemplateVariables(organisme),
       };
     }
     if (organisme?.logo) {
@@ -105,6 +124,7 @@ export default async function SessionDetailsPage({
         hiddenSections={evaluationActive ? [] : ["evaluations"]}
         organismeLogoBase64={organismeLogoBase64}
         organisme={documentOrganisme}
+        documentTemplates={documentTemplates}
       />
     </Suspense>
   );

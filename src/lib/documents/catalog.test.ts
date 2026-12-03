@@ -10,31 +10,34 @@ const ids = (sections: ReturnType<typeof documentTemplateSections>) =>
   );
 
 describe("documentTemplateSections", () => {
-  it("regroupe communs, PSC, PSE et modèles de fédération", () => {
-    expect(ids(documentTemplateSections("CROIX_BLANCHE", null))).toEqual({
-      communs: ["emargement", "attestation"],
+  it("regroupe communs (incluant PV), PSC et PSE pour toutes les fédérations", () => {
+    const expected = {
+      communs: ["emargement", "attestation", "pv"],
       psc: ["fise-psc", "fiche-formative"],
       pse: ["fise-pse1", "fise-pse2", "grille-pse1", "grille-pse2"],
-      federation: ["pv"],
-    });
+    };
+    expect(ids(documentTemplateSections("CROIX_BLANCHE", null))).toEqual(
+      expected
+    );
+    expect(ids(documentTemplateSections("FFSS", null))).toEqual(expected);
+    expect(ids(documentTemplateSections(null, null))).toEqual(expected);
   });
 
-  it("marque les modèles de fédération absents comme indisponibles", () => {
-    const sections = documentTemplateSections("FFSS", null);
-    expect(ids(sections).federation).toEqual(["pv?"]);
-    expect(ids(sections).communs).toEqual(["emargement", "attestation"]);
-  });
+  it("attache un variantLabel uniquement sur les documents dotés d'une trame officielle de la fédération", () => {
+    const cb = documentTemplateSections("CROIX_BLANCHE", null).flatMap(
+      (s) => s.templates
+    );
+    const cbById = Object.fromEntries(cb.map((t) => [t.id, t.variantLabel]));
+    expect(cbById.pv).toBe("Fédération des Secouristes Français Croix Blanche");
+    expect(cbById["fise-psc"]).toBe(
+      "Fédération des Secouristes Français Croix Blanche"
+    );
+    expect(cbById.emargement).toBeUndefined();
 
-  it("titre la section fédération avec son libellé", () => {
-    const federation = (f: Parameters<typeof documentTemplateSections>) =>
-      documentTemplateSections(...f).find((s) => s.id === "federation")?.title;
-    expect(federation(["CROIX_BLANCHE", null])).toBe(
-      "Modèles Fédération des Secouristes Français Croix Blanche"
+    const ffss = documentTemplateSections("FFSS", null).flatMap(
+      (s) => s.templates
     );
-    expect(federation(["AUTRE", "Secouristes du Lot"])).toBe(
-      "Modèles Secouristes du Lot"
-    );
-    expect(federation([null, null])).toBe("Modèles de fédération");
+    expect(ffss.every((t) => t.variantLabel === undefined)).toBe(true);
   });
 
   it("indique la formation de chaque modèle", () => {
@@ -44,13 +47,13 @@ describe("documentTemplateSections", () => {
     expect(Object.fromEntries(all.map((t) => [t.id, t.formation]))).toEqual({
       emargement: "Commun",
       attestation: "Commun",
+      pv: "Commun",
       "fise-psc": "PSC",
       "fiche-formative": "PSC",
       "fise-pse1": "PSE1",
       "fise-pse2": "PSE2",
       "grille-pse1": "PSE1",
       "grille-pse2": "PSE2",
-      pv: "Commun",
     });
   });
 });

@@ -95,4 +95,9 @@ describe("R2 Library - getStorageKey", () => {
     const key = getStorageKey("org123", "external-trainings", "diploma.pdf");
     expect(key).toBe("dev/organisme/org123/external-trainings/diploma.pdf");
   });
+
+  it("handles template-assets category correctly", () => {
+    const key = getStorageKey("org123", "template-assets", "asset-1.png");
+    expect(key).toBe("dev/organisme/org123/template-assets/asset-1.png");
+  });
 });
