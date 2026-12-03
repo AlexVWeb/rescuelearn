@@ -8,16 +8,19 @@ import {
 // Catalogue des modèles affiché dans l'onglet « Modèles documents ».
 // Partagé client / serveur : aucune dépendance serveur ici.
 
-export type TemplateId =
-  | "emargement"
-  | "attestation"
-  | "fise-psc"
-  | "fiche-formative"
-  | "fise-pse1"
-  | "fise-pse2"
-  | "grille-pse1"
-  | "grille-pse2"
-  | "pv";
+export const TEMPLATE_IDS = [
+  "emargement",
+  "attestation",
+  "fise-psc",
+  "fiche-formative",
+  "fise-pse1",
+  "fise-pse2",
+  "grille-pse1",
+  "grille-pse2",
+  "pv",
+] as const;
+
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
 export type TemplateFormation = "Commun" | "PSC" | "PSE1" | "PSE2";
 

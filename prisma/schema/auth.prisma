@@ -21,9 +21,10 @@ model User {
   responsableSessions    TrainingSession[]          @relation("SessionResponsablePedagogique")
   sessionFormateurs      TrainingSessionFormateur[]
   trainingGroups         TrainingGroup[]
-  attestationSignatures  AttestationSignature[]     @relation("AttestationSigner")
-  attestationRevocations AttestationSignature[]     @relation("AttestationRevoker")
-  organisme              Organisme?                 @relation(fields: [organismeId], references: [id])
+  attestationSignatures    AttestationSignature[]     @relation("AttestationSigner")
+  attestationRevocations   AttestationSignature[]     @relation("AttestationRevoker")
+  updatedDocumentTemplates OrganismeDocumentTemplate[] @relation("DocumentTemplateUpdater")
+  organisme                Organisme?                 @relation(fields: [organismeId], references: [id])
   quizSessions           QuizSession[]
 
   onboardingCompleted   Boolean @default(false)

@@ -152,7 +152,8 @@ export function getStorageKey(
     | "session-documents"
     | "attestations"
     | "welcome-kits"
-    | "terms",
+    | "terms"
+    | "template-assets",
   filename: string
 ): string {
   const mode = process.env.APP_MODE || "dev";
