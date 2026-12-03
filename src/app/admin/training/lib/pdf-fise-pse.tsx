@@ -1,6 +1,16 @@
 import React from "react";
-import { Page, View, Text, StyleSheet } from "@react-pdf/renderer";
+import { View, Text, StyleSheet } from "@react-pdf/renderer";
 import dayjs from "dayjs";
+import {
+  A4_PORTRAIT,
+  mmToPt,
+  type DocumentTheme,
+} from "@/lib/document-builder";
+import { SharedChromePage } from "@/lib/document-builder/pdf/SharedChromePage";
+import {
+  computeChromePagePadding,
+  resolvePdfFont,
+} from "@/lib/document-builder/pdf/pdf-styles";
 import { Slot, Inscription } from "../types";
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -386,66 +396,94 @@ const PSE2_THEME: TechniqueTableTheme = {
 const TechniqueTable: React.FC<{
   sections: TechniqueSection[];
   theme: TechniqueTableTheme;
+  documentTheme?: DocumentTheme;
   style?: React.ComponentProps<typeof View>["style"];
   /** Faux : tableau de suite, sans la ligne jaune d'en-tête */
   showHeader?: boolean;
-}> = ({ sections, theme, style, showHeader = true }) => (
-  <View style={[{ border: "1 solid #000", borderBottom: 0 }, style ?? {}]}>
-    {showHeader && (
-      <View style={[styles.headerRow, { backgroundColor: theme.headerColor }]}>
-        <Text style={styles.headerLabel}>{theme.headerLabel}</Text>
-        <Text style={[styles.headerCheck, { width: theme.checkWidth }]}>
-          {theme.checkLabel}
-        </Text>
-      </View>
-    )}
-    {sections.map((section, si) => (
-      <View key={section.title ?? si}>
-        {section.title && (
-          <View
+}> = ({ sections, theme, documentTheme, style, showHeader = true }) => {
+  const boldFont = documentTheme
+    ? resolvePdfFont(documentTheme.fontFamily, "bold")
+    : BOLD;
+  const normalFont = documentTheme
+    ? resolvePdfFont(documentTheme.fontFamily)
+    : "Helvetica";
+
+  return (
+    <View style={[{ border: "1 solid #000", borderBottom: 0 }, style ?? {}]}>
+      {showHeader && (
+        <View
+          style={[styles.headerRow, { backgroundColor: theme.headerColor }]}
+        >
+          <Text style={[styles.headerLabel, { fontFamily: boldFont }]}>
+            {theme.headerLabel}
+          </Text>
+          <Text
             style={[
-              styles.categoryRow,
-              { backgroundColor: theme.categoryColor },
+              styles.headerCheck,
+              { width: theme.checkWidth, fontFamily: boldFont },
             ]}
           >
-            <Text
-              style={[styles.categoryText, { color: theme.categoryTextColor }]}
+            {theme.checkLabel}
+          </Text>
+        </View>
+      )}
+      {sections.map((section, si) => (
+        <View key={section.title ?? si}>
+          {section.title && (
+            <View
+              style={[
+                styles.categoryRow,
+                { backgroundColor: theme.categoryColor },
+              ]}
             >
-              {section.title}
-            </Text>
-          </View>
-        )}
-        {section.techniques.map((technique) => (
-          <View
-            key={technique}
-            style={[styles.techniqueRow, { minHeight: theme.rowMinHeight }]}
-            wrap={false}
-          >
-            <View style={styles.techniqueLabel}>
               <Text
-                style={{
-                  fontSize: theme.fontSize,
-                  fontFamily: theme.bold ? BOLD : "Helvetica",
-                }}
+                style={[
+                  styles.categoryText,
+                  { color: theme.categoryTextColor, fontFamily: boldFont },
+                ]}
               >
-                {technique}
+                {section.title}
               </Text>
             </View>
+          )}
+          {section.techniques.map((technique) => (
             <View
-              style={[styles.techniqueCheck, { width: theme.checkWidth }]}
-            />
-          </View>
-        ))}
-      </View>
-    ))}
-  </View>
-);
+              key={technique}
+              style={[styles.techniqueRow, { minHeight: theme.rowMinHeight }]}
+              wrap={false}
+            >
+              <View style={styles.techniqueLabel}>
+                <Text
+                  style={{
+                    fontSize: theme.fontSize,
+                    fontFamily: theme.bold ? boldFont : normalFont,
+                  }}
+                >
+                  {technique}
+                </Text>
+              </View>
+              <View
+                style={[styles.techniqueCheck, { width: theme.checkWidth }]}
+              />
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+};
+
+import type { TemplateRenderOptions } from "@/lib/document-builder/pdf/SharedChromePage";
 
 interface EvaluationPageProps {
   lastName: string;
   firstName: string;
   start: string;
   end: string;
+}
+
+interface ChromeThemeProps extends TemplateRenderOptions {
+  organismeLogoBase64?: string | null;
 }
 
 /** Bandeau d'identité du participant, rappelé au-dessus de la grille */
@@ -461,7 +499,7 @@ const IdentityBar: React.FC<
   </View>
 );
 
-interface InfoPageProps {
+interface InfoPageProps extends ChromeThemeProps {
   level: PseLevel;
   datesStr: string;
   location: string;
@@ -483,6 +521,10 @@ const InfoPage: React.FC<InfoPageProps> = ({
   equipePedagogique,
   responsablePedagogique,
   identity,
+  templateConfig,
+  organismeLogoBase64,
+  templateAssets,
+  templateVariables,
 }) => {
   const trainee = inscription.trainee;
   const dob = trainee?.dateOfBirth
@@ -494,15 +536,48 @@ const InfoPage: React.FC<InfoPageProps> = ({
   const equipeRows = [...equipePedagogique];
   while (equipeRows.length < 2) equipeRows.push("");
 
+  const theme = templateConfig?.theme;
+  const boldFont = theme ? resolvePdfFont(theme.fontFamily, "bold") : BOLD;
+  const titleStyle = theme
+    ? [
+        styles.title,
+        {
+          fontFamily: boldFont,
+          color: theme.primaryColor,
+          marginTop: templateConfig.header.heightMm > 0 ? 8 : 40,
+        },
+      ]
+    : styles.title;
+  const labelStyle = theme
+    ? [styles.label, { fontFamily: boldFont }]
+    : styles.label;
+
   return (
-    <Page size="A4" style={styles.page}>
-      <Text style={styles.title}>FICHE DE SUIVI INDIVIDUEL D'EVALUATION</Text>
-      <Text style={styles.subtitle}>{LEVEL_LABELS[level]}</Text>
+    <SharedChromePage
+      size="A4"
+      basePaddingTop={30}
+      basePaddingBottom={30}
+      basePaddingHorizontal={40}
+      templateConfig={templateConfig}
+      logoBase64={organismeLogoBase64}
+      templateAssets={templateAssets}
+      templateVariables={templateVariables}
+    >
+      <Text style={titleStyle}>FICHE DE SUIVI INDIVIDUEL D'EVALUATION</Text>
+      <Text
+        style={
+          theme
+            ? [styles.subtitle, { color: theme.secondaryColor }]
+            : styles.subtitle
+        }
+      >
+        {LEVEL_LABELS[level]}
+      </Text>
 
       <View style={styles.table}>
         <View style={styles.row}>
           <View style={[styles.infoCell, { width: "40%" }, styles.borderRight]}>
-            <Text style={styles.label}>Dates de formation :</Text>
+            <Text style={labelStyle}>Dates de formation :</Text>
           </View>
           <View style={[styles.infoCell, { flex: 1 }]}>
             <Text style={styles.value}>{datesStr}</Text>
@@ -510,7 +585,7 @@ const InfoPage: React.FC<InfoPageProps> = ({
         </View>
         <View style={[styles.row, styles.borderTop]}>
           <View style={[styles.infoCell, { width: "40%" }, styles.borderRight]}>
-            <Text style={styles.label}>Lieu :</Text>
+            <Text style={labelStyle}>Lieu :</Text>
           </View>
           <View style={[styles.infoCell, { flex: 1 }]}>
             <Text style={styles.value}>{location}</Text>
@@ -521,30 +596,30 @@ const InfoPage: React.FC<InfoPageProps> = ({
       <View style={styles.table}>
         <View style={[styles.row, { minHeight: 40 }]}>
           <View style={[styles.infoCell, { flex: 1 }, styles.borderRight]}>
-            <Text style={styles.label}>Nom :</Text>
+            <Text style={labelStyle}>Nom :</Text>
             <Text style={styles.value}>{trainee?.lastName ?? ""}</Text>
           </View>
           <View style={[styles.infoCell, { flex: 1 }]}>
-            <Text style={styles.label}>Prénom :</Text>
+            <Text style={labelStyle}>Prénom :</Text>
             <Text style={styles.value}>{trainee?.firstName ?? ""}</Text>
           </View>
         </View>
         <View style={[styles.infoCell, styles.borderTop, { minHeight: 40 }]}>
-          <Text style={styles.label}>Date et lieu de naissance :</Text>
+          <Text style={labelStyle}>Date et lieu de naissance :</Text>
           <Text style={styles.value}>{dobStr}</Text>
         </View>
         <View style={[styles.infoCell, styles.borderTop, { minHeight: 80 }]}>
-          <Text style={styles.label}>Adresse :</Text>
+          <Text style={labelStyle}>Adresse :</Text>
           <Text style={styles.value}>{trainee?.address ?? ""}</Text>
         </View>
         <View style={[styles.infoCell, styles.borderTop, { minHeight: 34 }]}>
-          <Text style={styles.label}>
+          <Text style={labelStyle}>
             {level === "PSE2" ? "Tél. :" : "Tél :"}
           </Text>
           <Text style={styles.value}>{trainee?.phone ?? ""}</Text>
         </View>
         <View style={[styles.infoCell, styles.borderTop, { minHeight: 40 }]}>
-          <Text style={styles.label}>Mail :</Text>
+          <Text style={labelStyle}>Mail :</Text>
           <Text style={styles.value}>{trainee?.email ?? ""}</Text>
         </View>
       </View>
@@ -552,7 +627,7 @@ const InfoPage: React.FC<InfoPageProps> = ({
       <View style={styles.table}>
         <View style={[styles.row, { minHeight: 40 }]}>
           <View style={[styles.infoCell, { width: "50%" }, styles.borderRight]}>
-            <Text style={styles.label}>Responsable pédagogique :</Text>
+            <Text style={labelStyle}>Responsable pédagogique :</Text>
           </View>
           <View style={[styles.infoCell, { flex: 1 }]}>
             <Text style={styles.value}>{responsablePedagogique ?? ""}</Text>
@@ -560,7 +635,7 @@ const InfoPage: React.FC<InfoPageProps> = ({
         </View>
         <View style={[styles.row, styles.borderTop]}>
           <View style={[styles.infoCell, { width: "50%" }, styles.borderRight]}>
-            <Text style={styles.label}>Equipe pédagogique :</Text>
+            <Text style={labelStyle}>Equipe pédagogique :</Text>
           </View>
           <View style={{ flex: 1 }}>
             {equipeRows.map((name, i) => (
@@ -580,7 +655,7 @@ const InfoPage: React.FC<InfoPageProps> = ({
       </View>
 
       {identity && <IdentityBar {...identity} style={{ marginTop: 30 }} />}
-    </Page>
+    </SharedChromePage>
   );
 };
 
@@ -588,97 +663,196 @@ const InfoPage: React.FC<InfoPageProps> = ({
  * Page 2 PSE 1 : grille sur 2 colonnes dans un cadre, synthèse en pied de page
  * (même pied que le PSE 2, conforme au référentiel)
  */
-const Pse1EvaluationPage: React.FC<EvaluationPageProps> = ({
+const Pse1EvaluationPage: React.FC<EvaluationPageProps & ChromeThemeProps> = ({
   lastName,
   firstName,
   start,
   end,
-}) => (
-  <Page size="A4" style={styles.evalPage}>
-    <IdentityBar
-      lastName={lastName}
-      firstName={firstName}
-      start={start}
-      end={end}
-    />
+  templateConfig,
+  organismeLogoBase64,
+  templateAssets,
+  templateVariables,
+}) => {
+  const theme = templateConfig?.theme;
+  const boldFont = theme ? resolvePdfFont(theme.fontFamily, "bold") : BOLD;
+  const italicFont = theme
+    ? resolvePdfFont(theme.fontFamily, "normal", true)
+    : ITALIC;
 
-    <View style={styles.pse1Frame}>
-      <Text style={[styles.barTitle, { marginBottom: 6 }]}>
-        Evaluation des techniques et procédures PSE 1
-      </Text>
-      {/* Chaque colonne garde sa hauteur : pas de cadre étiré sous la plus courte */}
-      <View style={[styles.row, { gap: 24, alignItems: "flex-start" }]}>
-        <View style={{ flex: 1 }}>
-          {PSE1_LEFT.map((group, i) => (
-            <TechniqueTable
-              key={group[0].title}
-              sections={group}
-              theme={PSE1_THEME}
-              showHeader={i === 0}
-              style={i > 0 ? { marginTop: 10 } : undefined}
-            />
-          ))}
+  return (
+    <SharedChromePage
+      size="A4"
+      basePaddingTop={24}
+      basePaddingBottom={24}
+      basePaddingHorizontal={24}
+      templateConfig={templateConfig}
+      logoBase64={organismeLogoBase64}
+      templateAssets={templateAssets}
+      templateVariables={templateVariables}
+    >
+      <IdentityBar
+        lastName={lastName}
+        firstName={firstName}
+        start={start}
+        end={end}
+      />
+
+      <View style={styles.pse1Frame}>
+        <Text
+          style={[
+            styles.barTitle,
+            {
+              marginBottom: 6,
+              fontFamily: boldFont,
+              ...(theme ? { color: theme.primaryColor } : {}),
+            },
+          ]}
+        >
+          Evaluation des techniques et procédures PSE 1
+        </Text>
+        {/* Chaque colonne garde sa hauteur : pas de cadre étiré sous la plus courte */}
+        <View style={[styles.row, { gap: 24, alignItems: "flex-start" }]}>
+          <View style={{ flex: 1 }}>
+            {PSE1_LEFT.map((group, i) => (
+              <TechniqueTable
+                key={group[0].title}
+                sections={group}
+                theme={PSE1_THEME}
+                documentTheme={theme}
+                showHeader={i === 0}
+                style={i > 0 ? { marginTop: 10 } : undefined}
+              />
+            ))}
+          </View>
+          <TechniqueTable
+            sections={PSE1_RIGHT}
+            theme={PSE1_THEME}
+            documentTheme={theme}
+            style={{ flex: 1 }}
+          />
         </View>
-        <TechniqueTable
-          sections={PSE1_RIGHT}
-          theme={PSE1_THEME}
-          style={{ flex: 1 }}
-        />
       </View>
-    </View>
 
-    <Text style={[styles.footnote, { marginTop: 3 }]}>
-      *Mettre une croix lorsque le participant a réalisé correctement la
-      technique lors de l'apprentissage ou la mise en situation (cas concret).
-    </Text>
-
-    <View style={styles.summaryRow}>
-      <Text style={styles.summaryLabel}>
-        Chaque technique a été réalisée correctement au moins 1 fois
+      <Text style={[styles.footnote, { marginTop: 3, fontFamily: italicFont }]}>
+        *Mettre une croix lorsque le participant a réalisé correctement la
+        technique lors de l'apprentissage ou la mise en situation (cas concret).
       </Text>
-      <Text style={styles.summaryChoice}>OUI</Text>
-      <Text style={styles.summaryChoice}>NON</Text>
-    </View>
-    <Text style={styles.observations}>Observations :</Text>
-  </Page>
-);
+
+      <View style={styles.summaryRow}>
+        <Text style={[styles.summaryLabel, { fontFamily: boldFont }]}>
+          Chaque technique a été réalisée correctement au moins 1 fois
+        </Text>
+        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
+          OUI
+        </Text>
+        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
+          NON
+        </Text>
+      </View>
+      <Text style={[styles.observations, { fontFamily: boldFont }]}>
+        Observations :
+      </Text>
+    </SharedChromePage>
+  );
+};
 
 /**
  * Page 2 PSE 2 : deux tableaux sur une colonne (identité en bas de page 1)
  */
-const Pse2EvaluationPage: React.FC = () => (
-  <Page size="A4" style={styles.evalPage}>
-    <View style={styles.pse2Frame}>
-      <Text style={[styles.barTitle, { fontSize: 10, marginBottom: 8 }]}>
-        EVALUATION DES TECHNIQUES ET PROCEDURES PSE2
+const Pse2EvaluationPage: React.FC<ChromeThemeProps> = ({
+  templateConfig,
+  organismeLogoBase64,
+  templateAssets,
+  templateVariables,
+}) => {
+  const theme = templateConfig?.theme;
+  const boldFont = theme ? resolvePdfFont(theme.fontFamily, "bold") : BOLD;
+  const italicFont = theme
+    ? resolvePdfFont(theme.fontFamily, "normal", true)
+    : ITALIC;
+
+  const pse2FrameMinHeight = (() => {
+    if (!templateConfig) return undefined;
+    const padding = computeChromePagePadding({
+      headerHeightMm: templateConfig.header.heightMm,
+      footerHeightMm: templateConfig.footer.heightMm,
+      baseTopPt: 24,
+      baseBottomPt: 24,
+      baseHorizontalPt: 24,
+    });
+    const availableBodyPt =
+      mmToPt(A4_PORTRAIT.heightMm) - padding.paddingTop - padding.paddingBottom;
+    // Réserve ~64 pt pour la note de bas de tableau, la ligne de synthèse et "Observations :"
+    return Math.max(0, Math.min(560, Math.floor(availableBodyPt - 64)));
+  })();
+
+  return (
+    <SharedChromePage
+      size="A4"
+      basePaddingTop={24}
+      basePaddingBottom={24}
+      basePaddingHorizontal={24}
+      templateConfig={templateConfig}
+      logoBase64={organismeLogoBase64}
+      templateAssets={templateAssets}
+      templateVariables={templateVariables}
+    >
+      <View
+        style={[
+          styles.pse2Frame,
+          pse2FrameMinHeight !== undefined
+            ? { minHeight: pse2FrameMinHeight }
+            : {},
+        ]}
+      >
+        <Text
+          style={[
+            styles.barTitle,
+            {
+              fontSize: 10,
+              marginBottom: 8,
+              fontFamily: boldFont,
+              ...(theme ? { color: theme.primaryColor } : {}),
+            },
+          ]}
+        >
+          EVALUATION DES TECHNIQUES ET PROCEDURES PSE2
+        </Text>
+        {PSE2_TABLES.map((section) => (
+          <TechniqueTable
+            key={section.title}
+            sections={[section]}
+            theme={PSE2_THEME}
+            documentTheme={theme}
+            style={{ width: "93%", marginBottom: 12 }}
+          />
+        ))}
+      </View>
+
+      <Text style={[styles.footnote, { marginTop: 3, fontFamily: italicFont }]}>
+        *Mettre une croix lorsque le participant a réalisé correctement la
+        technique lors de l'apprentissage ou la mise en situation (cas concret).
       </Text>
-      {PSE2_TABLES.map((section) => (
-        <TechniqueTable
-          key={section.title}
-          sections={[section]}
-          theme={PSE2_THEME}
-          style={{ width: "93%", marginBottom: 12 }}
-        />
-      ))}
-    </View>
 
-    <Text style={[styles.footnote, { marginTop: 3 }]}>
-      *Mettre une croix lorsque le participant a réalisé correctement la
-      technique lors de l'apprentissage ou la mise en situation (cas concret).
-    </Text>
-
-    <View style={styles.summaryRow}>
-      <Text style={styles.summaryLabel}>
-        Chaque technique a été réalisée correctement au moins 1 fois
+      <View style={styles.summaryRow}>
+        <Text style={[styles.summaryLabel, { fontFamily: boldFont }]}>
+          Chaque technique a été réalisée correctement au moins 1 fois
+        </Text>
+        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
+          OUI
+        </Text>
+        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
+          NON
+        </Text>
+      </View>
+      <Text style={[styles.observations, { fontFamily: boldFont }]}>
+        Observations :
       </Text>
-      <Text style={styles.summaryChoice}>OUI</Text>
-      <Text style={styles.summaryChoice}>NON</Text>
-    </View>
-    <Text style={styles.observations}>Observations :</Text>
-  </Page>
-);
+    </SharedChromePage>
+  );
+};
 
-export interface FisePsePagesProps {
+export interface FisePsePagesProps extends ChromeThemeProps {
   level: PseLevel;
   session: {
     location: string;
@@ -688,6 +862,8 @@ export interface FisePsePagesProps {
   inscription: Inscription;
   equipePedagogique: string[];
   responsablePedagogique?: string;
+  /** Charte spécifique de la page 2 (Grille d'évaluation PSE1/PSE2), sinon hérite de `templateConfig`. */
+  grilleTemplateConfig?: ChromeThemeProps["templateConfig"];
 }
 
 /**
@@ -699,6 +875,11 @@ export const FisePsePages: React.FC<FisePsePagesProps> = ({
   inscription,
   equipePedagogique,
   responsablePedagogique,
+  templateConfig,
+  grilleTemplateConfig,
+  organismeLogoBase64,
+  templateAssets,
+  templateVariables,
 }) => {
   const { start, end } = getTrainingDates(session.startDate, session.slots);
   const evaluationProps: EvaluationPageProps = {
@@ -707,6 +888,7 @@ export const FisePsePages: React.FC<FisePsePagesProps> = ({
     start,
     end,
   };
+  const page2Config = grilleTemplateConfig ?? templateConfig;
 
   return (
     <>
@@ -718,11 +900,26 @@ export const FisePsePages: React.FC<FisePsePagesProps> = ({
         equipePedagogique={equipePedagogique}
         responsablePedagogique={responsablePedagogique}
         identity={level === "PSE2" ? evaluationProps : undefined}
+        templateConfig={templateConfig}
+        organismeLogoBase64={organismeLogoBase64}
+        templateAssets={templateAssets}
+        templateVariables={templateVariables}
       />
       {level === "PSE1" ? (
-        <Pse1EvaluationPage {...evaluationProps} />
+        <Pse1EvaluationPage
+          {...evaluationProps}
+          templateConfig={page2Config}
+          organismeLogoBase64={organismeLogoBase64}
+          templateAssets={templateAssets}
+          templateVariables={templateVariables}
+        />
       ) : (
-        <Pse2EvaluationPage />
+        <Pse2EvaluationPage
+          templateConfig={page2Config}
+          organismeLogoBase64={organismeLogoBase64}
+          templateAssets={templateAssets}
+          templateVariables={templateVariables}
+        />
       )}
     </>
   );

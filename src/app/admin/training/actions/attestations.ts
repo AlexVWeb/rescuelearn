@@ -13,6 +13,7 @@ import { getAttestationState } from "@/lib/trainee-attestation";
 import { deliverAccessToAll } from "@/lib/trainee-access-delivery";
 import { formatFormateurName } from "../lib/formateurs";
 import { renderSignedAttestationPDF } from "../lib/pdf-attestation-fin-formation-psc-export";
+import { loadOrganismeAttestationRenderOptions } from "@/lib/document-builder/attestation-server";
 import type { Inscription } from "../types";
 
 const UPLOAD_CONCURRENCY = 5;
@@ -105,11 +106,17 @@ export async function signAndPublishAttestations(
   };
   const pdfSession = {
     title: session.title,
+    type: session.type,
     location: session.location,
     startDate: session.startDate,
     endDate: session.endDate,
     slots: session.slots,
   };
+  const attestationTemplateOptions =
+    await loadOrganismeAttestationRenderOptions(
+      session.organismeId,
+      session.organisme
+    );
 
   const { deleteFile, getStorageKey, uploadFile } = await import("@/lib/r2");
   const prefix = getStorageKey(
@@ -130,11 +137,18 @@ export async function signAndPublishAttestations(
       files.push(
         ...(await Promise.all(
           batch.map(async (inscription) => {
-            const pdf = await renderSignedAttestationPDF(
-              pdfSession,
-              inscription as unknown as Inscription,
-              signer
-            );
+            const pdf = attestationTemplateOptions
+              ? await renderSignedAttestationPDF(
+                  pdfSession,
+                  inscription as unknown as Inscription,
+                  signer,
+                  attestationTemplateOptions
+                )
+              : await renderSignedAttestationPDF(
+                  pdfSession,
+                  inscription as unknown as Inscription,
+                  signer
+                );
             const fileKey = `${prefix}${inscription.id}.pdf`;
             await uploadFile(fileKey, pdf, "application/pdf", true);
             uploaded.push(fileKey);
