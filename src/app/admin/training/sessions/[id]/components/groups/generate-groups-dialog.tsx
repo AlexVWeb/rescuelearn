@@ -31,6 +31,7 @@ import {
 
 interface GenerateGroupsDialogProps {
   sessionType: string;
+  isFC?: boolean;
   traineeCount: number;
   formateurCount: number;
   hasExistingGroups: boolean;
@@ -40,6 +41,7 @@ interface GenerateGroupsDialogProps {
 
 export function GenerateGroupsDialog({
   sessionType,
+  isFC = false,
   traineeCount,
   formateurCount,
   hasExistingGroups,
@@ -49,7 +51,8 @@ export function GenerateGroupsDialog({
   const suggested = defaultGroupCount(
     sessionType,
     traineeCount,
-    formateurCount
+    formateurCount,
+    isFC
   );
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(suggested);

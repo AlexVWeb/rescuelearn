@@ -91,10 +91,12 @@ export interface DocumentBuilderProps {
 }
 
 export const FONT_FAMILY_CSS: Record<DocumentFontFamily, string> = {
-  Helvetica: "'LiberationSans', Helvetica, Arial, sans-serif",
-  LiberationSans: "'LiberationSans', Helvetica, Arial, sans-serif",
-  "Times-Roman": "'Times New Roman', Times, serif",
-  Courier: "'Courier New', Courier, monospace",
+  Helvetica:
+    "'LiberationSans', Helvetica, Arial, 'NotoSansSymbols2', sans-serif",
+  LiberationSans:
+    "'LiberationSans', Helvetica, Arial, 'NotoSansSymbols2', sans-serif",
+  "Times-Roman": "'Times New Roman', Times, 'NotoSansSymbols2', serif",
+  Courier: "'Courier New', Courier, 'NotoSansSymbols2', monospace",
 };
 
 export const FONT_FAMILY_LABELS: Record<DocumentFontFamily, string> = {

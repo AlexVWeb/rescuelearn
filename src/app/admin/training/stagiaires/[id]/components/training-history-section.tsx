@@ -80,6 +80,7 @@ export async function TrainingHistorySection({
                   </th>
                   <th className="px-4 py-2 text-left font-medium">Statut</th>
                   <th className="px-4 py-2 text-left font-medium">Résultat</th>
+                  <th className="px-4 py-2 text-left font-medium">Quiz</th>
                   <th className="px-4 py-2 text-left font-medium">Validité</th>
                   <th className="px-4 py-2 text-right font-medium"></th>
                 </tr>
@@ -126,6 +127,24 @@ export async function TrainingHistorySection({
                           <Badge variant="success">Acquis</Badge>
                         ) : ins.attestationResult === "non_acquis" ? (
                           <Badge variant="destructive">Non acquis</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2">
+                        {ins.quizScores && ins.quizScores.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {ins.quizScores.map((q) => (
+                              <Badge
+                                key={q.quizSessionId}
+                                variant={q.passed ? "secondary" : "outline"}
+                                className="text-xs tabular-nums"
+                                title={`${q.label || q.quizTitle} (${q.correctCount}/${q.totalQuestions})`}
+                              >
+                                {q.accuracyPercent}%
+                              </Badge>
+                            ))}
+                          </div>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}

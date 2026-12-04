@@ -2,11 +2,17 @@ import { describe, it, expect } from "vitest";
 import React from "react";
 import { Document, Page, renderToBuffer } from "@react-pdf/renderer";
 import { extractText } from "unpdf";
-import { DEFAULT_THEME, type ZoneLayout } from "@/lib/document-builder";
+import {
+  DEFAULT_THEME,
+  FONT_FAMILIES,
+  type ZoneLayout,
+} from "@/lib/document-builder";
+import { PDF_SYMBOL_FALLBACK_FONT } from "./fonts";
 import {
   computeChromePagePadding,
   formatPageNumberText,
   resolvePdfFont,
+  resolvePdfFontStack,
   resolveSafePdfImageSrc,
   sortBlocksByZIndex,
 } from "./pdf-styles";
@@ -34,6 +40,25 @@ describe("pdf-styles helpers", () => {
     );
 
     expect(resolvePdfFont("Courier", "bold", true)).toBe("Courier-BoldOblique");
+  });
+
+  it("construit la pile de polices avec repli symboles pour chaque police du thème", () => {
+    expect(resolvePdfFontStack("Helvetica")).toEqual([
+      "Helvetica",
+      PDF_SYMBOL_FALLBACK_FONT,
+    ]);
+    expect(resolvePdfFontStack("LiberationSans", "bold", true)).toEqual([
+      "LiberationSans-BoldItalic",
+      PDF_SYMBOL_FALLBACK_FONT,
+    ]);
+    expect(resolvePdfFontStack("Times-Roman", "normal", true)).toEqual([
+      "Times-Italic",
+      PDF_SYMBOL_FALLBACK_FONT,
+    ]);
+    expect(resolvePdfFontStack("Courier", "bold")).toEqual([
+      "Courier-Bold",
+      PDF_SYMBOL_FALLBACK_FONT,
+    ]);
   });
 
   it("formate les jetons de pagination", () => {
@@ -462,5 +487,62 @@ describe("ZonePdfRenderer", () => {
     expect(text).toContain("Paul Durand");
     expect(text).toContain("Bloc Participant");
     expect(text).toContain("Marie Dupont");
+  });
+
+  it("rend les cases à cocher (☐, ☑, ☒) et coches (✓, ✗) avec toutes les polices du thème", async () => {
+    const checkboxContent =
+      "Nature de l'action (article L 6313-1 du Code du travail) :\n☐ Action de préformation ;\n☑ Action d'acquisition ;\n☒ Action annulée ;\n✓ Validé / ✗ Refusé.";
+
+    const zone: ZoneLayout = {
+      heightMm: 60,
+      blocks: [
+        {
+          id: "checkbox-text",
+          type: "text",
+          x: 10,
+          y: 10,
+          width: 170,
+          height: 45,
+          zIndex: 1,
+          visible: true,
+          content: checkboxContent,
+          fontSize: 9.5,
+          fontWeight: "normal",
+          italic: false,
+          underline: false,
+          align: "left",
+          lineHeight: 1.4,
+          borderWidth: 0,
+          padding: 0,
+        },
+      ],
+    };
+
+    for (const fontFamily of FONT_FAMILIES) {
+      const buffer = await renderToBuffer(
+        <Document>
+          <Page size="A4">
+            <ZonePdfRenderer
+              zone={zone}
+              theme={{ ...DEFAULT_THEME, fontFamily }}
+            />
+          </Page>
+        </Document>
+      );
+
+      const { text } = await extractText(new Uint8Array(buffer), {
+        mergePages: true,
+      });
+      expect(text, `fontFamily=${fontFamily}`).toContain(
+        "☐ Action de préformation ;"
+      );
+      expect(text, `fontFamily=${fontFamily}`).toContain(
+        "☑ Action d'acquisition ;"
+      );
+      expect(text, `fontFamily=${fontFamily}`).toContain("☒ Action annulée ;");
+      expect(text, `fontFamily=${fontFamily}`).toContain(
+        "✓ Validé / ✗ Refusé."
+      );
+    }
   });
 });

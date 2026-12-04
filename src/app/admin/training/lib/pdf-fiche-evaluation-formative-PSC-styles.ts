@@ -1,49 +1,20 @@
 import { StyleSheet } from "@react-pdf/renderer";
+import { PSC_EVALUATION_SECTIONS } from "@/lib/training/practice-grids";
 
 export type FicheEvaluationTableBlock = {
+  id: string;
   title: string;
   items?: string[];
 };
 
-export const FICHE_EVALUATION_BLOCKS: readonly FicheEvaluationTableBlock[] = [
-  {
-    title: "Le candidat est présent tout au long de la formation",
-  },
-  {
-    title: "Protection adaptée",
-    items: ["- Identifie le danger", "- Action de protection efficace"],
-  },
-  {
-    title: "Secourir",
-    items: [
-      "- Identifie les signes",
-      "- Gestes conformes aux recommandations PSC 1",
-      "- CAT conforme aux recommandations PSC 1",
-    ],
-  },
-  {
-    title: "Alerter ou faire Alerter",
-    items: [
-      "- Transmet les informations",
-      "- Répond aux questions posées par les services de secours",
-      "- Applique les consignes données",
-    ],
-  },
-  {
-    title: "Surveillance",
-    items: [
-      "- Adaptée à l'état de la victime et jusqu'à l'arrivée des secours",
-      "- Protéger de la chaleur, du froid ou des intempéries",
-    ],
-  },
-  {
-    title: "Prévention",
-    items: [
-      "- Identifie le danger",
-      "- Propose une action de prévention adaptée",
-    ],
-  },
-];
+export const FICHE_EVALUATION_BLOCKS: readonly FicheEvaluationTableBlock[] =
+  PSC_EVALUATION_SECTIONS.map((section) => ({
+    id: section.id,
+    title: section.title,
+    ...(section.items.length > 0
+      ? { items: section.items.map((item) => item.label) }
+      : {}),
+  }));
 
 export const ficheEvaluationStyles = StyleSheet.create({
   titleBox: {
@@ -203,13 +174,7 @@ export const ficheEvaluationStyles = StyleSheet.create({
     paddingVertical: 3,
   },
   tableBodyRow: {
-    flexDirection: "row",
-  },
-  leftBlocksCol: {
-    width: "64%",
-  },
-  obsBodyCol: {
-    width: "36%",
+    flexDirection: "column",
   },
   blockRow: {
     flexDirection: "row",
@@ -221,7 +186,7 @@ export const ficheEvaluationStyles = StyleSheet.create({
     flexDirection: "row",
   },
   blockCriteriaCell: {
-    width: "73.4375%",
+    width: "47%",
     borderRightWidth: 0.8,
     borderRightStyle: "solid",
     borderRightColor: "#000000",
@@ -229,16 +194,50 @@ export const ficheEvaluationStyles = StyleSheet.create({
     paddingVertical: 5,
   },
   blockOuiCell: {
-    width: "13.28125%",
+    width: "8.5%",
     borderRightWidth: 0.8,
     borderRightStyle: "solid",
     borderRightColor: "#000000",
+    justifyContent: "center",
+    alignItems: "center",
   },
   blockNonCell: {
-    width: "13.28125%",
+    width: "8.5%",
     borderRightWidth: 0.8,
     borderRightStyle: "solid",
     borderRightColor: "#000000",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  blockObsCell: {
+    width: "36%",
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    justifyContent: "center",
+  },
+  blockMarkText: {
+    fontSize: 10,
+    fontWeight: "bold",
+  },
+  blockObsText: {
+    fontSize: 8.5,
+    lineHeight: 1.3,
+  },
+  globalObsRow: {
+    borderTopWidth: 0.8,
+    borderTopStyle: "solid",
+    borderTopColor: "#000000",
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+  },
+  globalObsTitle: {
+    fontSize: 8.5,
+    fontWeight: "bold",
+    marginBottom: 2,
+  },
+  globalObsText: {
+    fontSize: 8.5,
+    lineHeight: 1.3,
   },
   blockTitle: {
     fontSize: 9,

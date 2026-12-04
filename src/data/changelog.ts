@@ -10,6 +10,67 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "quiz-multijoueur-animer-session",
+    title: "Quiz Multijoueur Intégré à la Phase « Animer »",
+    description:
+      "Animez des quiz de positionnement, de révision ou de bilan directement dans vos sessions de formation : vos stagiaires rejoignent en 1 clic depuis leur Espace Stagiaire et vous supervisez chaque réponse en temps réel.",
+    date: "2026-12-04",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Nouveau module activable par organisme ajoutant l'onglet « Quiz » dans la phase Animer de vos sessions (compatible co-animation entre tous les formateurs de la session).",
+      "Cockpit formateur temps réel à 360° : radar de présence de tous les inscrits (connecté, en réflexion, en veille ou non rejoint), histogramme en direct des choix A/B/C/D avec détail nominatif au clic, matrice Stagiaires × Questions et alertes sur les notions à reprendre.",
+      "Pilotage pédagogique complet : mise en pause du chronomètre, révélation de la correction au moment choisi, passage manuel à la question suivante et Mode Projection salle plein écran anonymisé.",
+      "Connexion en 1 clic depuis le portail /espace sans saisie de pseudo, reprise automatique après mise en veille mobile et consultation des corrections après la session.",
+      "Traçabilité pédagogique automatique : badges de scores et de progression Avant/Après dans l'onglet Résultats, historique sur la fiche stagiaire, export CSV et nouveau document PDF dédié « Bilan pédagogique des quiz ».",
+    ],
+  },
+  {
+    id: "edition-en-ligne-creneaux-planifies",
+    title: "Édition en Ligne des Créneaux Planifiés",
+    description:
+      "Le programme d'une session se corrige désormais directement en un clic sans avoir à supprimer puis recréer un créneau, tout en conservant les émargements existants.",
+    date: "2026-12-04",
+    status: "completed",
+    category: "improvement",
+    details: [
+      "Édition directe sur chaque créneau (libellé, date, heure de début et heure de fin) via le bouton « Modifier » ou un double-clic, avec raccourcis clavier Entrée et Échap.",
+      "Conservation automatique des émargements déjà enregistrés lors d'une modification, et confirmation renforcée avant toute suppression d'un créneau émargé.",
+      "Regroupement chronologique par journée avec affichage de la durée de chaque créneau, du cumul par jour et du volume horaire total de la session.",
+      "Contrôle en temps réel des horaires incohérents, des chevauchements sur une même journée et des dates hors période de session.",
+    ],
+  },
+  {
+    id: "controle-ratios-encadrement-pse-2024",
+    title: "Contrôle des Ratios d'Encadrement PSE & PSC",
+    description:
+      "Les sessions de formation affichent désormais un avertissement automatique lorsque l'encadrement ou l'effectif ne respecte pas les ratios réglementaires (dont l'arrêté du 15 juin 2024 pour le PSE).",
+    date: "2026-12-03",
+    status: "completed",
+    category: "improvement",
+    details: [
+      "Prise en compte des paliers PSE1 / PSE2 en formation initiale (6 à 12 apprenants : 1 responsable pédagogique + 1 formateur ; 13 à 18 : 1 RP + 2 formateurs) et en formation continue (6 à 12 : 1 RP ; 13 à 18 : 1 RP + 1 formateur).",
+      "Alerte dédiée en cas d'effectif hors bornes réglementaires (< 6 ou > 18 apprenants en PSE) ou d'absence de responsable pédagogique.",
+      "Bandeau d'avertissement visible dès l'en-tête de la session, dans l'onglet Groupes et en temps réel dans le formulaire de session.",
+    ],
+  },
+  {
+    id: "evaluation-mises-en-situation-psc-pse",
+    title: "Tableau d'Évaluation des Mises en Situation (PSC & PSE)",
+    description:
+      "Les formateurs peuvent désormais créer, générer et évaluer les mises en situation directement pendant la session et remplir automatiquement les fiches PDF de chaque stagiaire.",
+    date: "2026-12-03",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Nouvel onglet « Mises en situation » dans la phase Animer de chaque session, filtrable par groupe et par formateur.",
+      "Tableau matriciel Stagiaires × Mises en situation : ajoutez vos colonnes de scénarios et évaluez chaque passage en direct avec critères Oui/Non, sous-critères, observations par section et observation globale.",
+      "Prise en charge complète du PSC (6 blocs réglementaires + suivi des ateliers) et du PSE1 / PSE2 (rôles en équipe, validation des techniques en cas concret et grille dédiée des 61/18 techniques d'apprentissage).",
+      "Générateur d'idées intégré : piochez dans la bibliothèque pédagogique par thème et décor, générez des scénarios sur mesure avec l'IA (ciblant même les techniques PSE manquantes) ou saisissez votre situation en texte libre pour la structurer automatiquement.",
+      "Remplissage assisté depuis un compte-rendu libre et pré-remplissage automatique des documents PDF : Fiche d'évaluation formative PSC, FISE PSC et FISE PSE1/PSE2 (croix Validé*, synthèse OUI/NON et Observations).",
+    ],
+  },
+  {
     id: "document-builder-modeles",
     title: "Éditeur Visuel des Modèles de Documents",
     description:

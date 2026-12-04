@@ -5,7 +5,7 @@ import {
   type FullPageTemplateLayout,
   type TemplateVariableValues,
 } from "@/lib/document-builder";
-import { resolvePdfFont } from "./pdf-styles";
+import { resolvePdfFontStack } from "./pdf-styles";
 import {
   ZonePdfRenderer,
   type ZonePdfSignatureMeta,
@@ -41,7 +41,7 @@ export const FullPagePdfPage: React.FC<FullPagePdfPageProps> = ({
       orientation={layout.orientation}
       style={{
         padding: 0,
-        fontFamily: resolvePdfFont(layout.theme.fontFamily),
+        fontFamily: resolvePdfFontStack(layout.theme.fontFamily),
         color: layout.theme.textColor,
       }}
     >

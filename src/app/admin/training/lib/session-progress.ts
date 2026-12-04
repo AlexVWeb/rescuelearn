@@ -21,7 +21,11 @@ export const SESSION_PHASES = {
   },
   animate: {
     label: "Animer",
-    sections: { emargement: "Émargement" },
+    sections: {
+      emargement: "Émargement",
+      quiz: "Quiz",
+      mises_en_situation: "Mises en situation",
+    },
   },
   close: {
     label: "Clôturer",

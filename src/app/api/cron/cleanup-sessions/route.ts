@@ -18,17 +18,31 @@ async function handler(req: NextRequest) {
   }
 
   try {
-    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const now = new Date();
+    const twoHoursAgo = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+    const sixHoursAgo = new Date(now.getTime() - 6 * 60 * 60 * 1000);
 
+    // 2h pour les salons publics, 6h pour les quiz de session de formation
+    // (ex: pause déjeuner en salle) tout en préservant l'historique FINISHED.
     const result = await prisma.quizSession.updateMany({
       where: {
         status: { in: ["LOBBY", "IN_PROGRESS"] },
-        updatedAt: { lt: twoHoursAgo },
+        OR: [
+          { trainingSessionId: null, updatedAt: { lt: twoHoursAgo } },
+          {
+            trainingSessionId: { not: null },
+            updatedAt: { lt: sixHoursAgo },
+          },
+        ],
       },
       data: {
         status: "FINISHED",
         currentQuestionId: null,
         currentQuestionStartedAt: null,
+        currentQuestionRevealedAt: null,
+        pausedAt: null,
+        pausedRemainingMs: null,
+        finishedAt: now,
       },
     });
 

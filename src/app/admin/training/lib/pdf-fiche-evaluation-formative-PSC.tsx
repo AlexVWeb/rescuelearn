@@ -19,6 +19,11 @@ import {
   resolveSafePdfImageSrc,
 } from "@/lib/document-builder/pdf/pdf-styles";
 import type { Inscription, Slot } from "../types";
+import { PRACTICE_ROLE } from "@/lib/training/practice-grids";
+import type {
+  PracticeSectionResultsMap,
+  SessionPracticeData,
+} from "@/lib/training/practice-schemas";
 import { downloadPdfDocument } from "./pdf-download";
 import {
   FICHE_EVALUATION_BLOCKS,
@@ -40,11 +45,38 @@ export type FicheEvaluationFormateur = {
   firstName: string | null;
 };
 
+export interface FicheEvaluationPrefill {
+  theme: string;
+  evaluatorName?: string | null;
+  sectionResults: PracticeSectionResultsMap;
+  globalObservation?: string | null;
+}
+
 export interface FicheEvaluationDocumentProps extends TemplateRenderOptions {
   session: FicheEvaluationSession;
   inscriptions: Inscription[];
   formateur: FicheEvaluationFormateur;
   organismeLogoBase64?: string | null;
+  practiceData?: SessionPracticeData;
+}
+
+function resolvePrefillsForInscription(
+  inscriptionId: string,
+  practiceData?: SessionPracticeData
+): (FicheEvaluationPrefill | undefined)[] {
+  if (!practiceData) return [undefined];
+  const scenariosById = new Map(practiceData.scenarios.map((s) => [s.id, s]));
+  const evals = practiceData.evaluations.filter(
+    (ev) =>
+      ev.inscriptionId === inscriptionId && ev.role !== PRACTICE_ROLE.VICTIME
+  );
+  if (evals.length === 0) return [undefined];
+  return evals.map((ev) => ({
+    theme: scenariosById.get(ev.scenarioId)?.theme ?? "",
+    evaluatorName: ev.evaluatorName,
+    sectionResults: ev.sectionResults,
+    globalObservation: ev.globalObservation,
+  }));
 }
 
 function PdfCheckbox({
@@ -94,6 +126,7 @@ interface FicheEvaluationPageProps extends TemplateRenderOptions {
   inscription: Inscription;
   formateur: FicheEvaluationFormateur;
   organismeLogoBase64?: string | null;
+  prefill?: FicheEvaluationPrefill;
 }
 
 const FicheEvaluationPage: React.FC<FicheEvaluationPageProps> = ({
@@ -101,6 +134,7 @@ const FicheEvaluationPage: React.FC<FicheEvaluationPageProps> = ({
   inscription,
   formateur,
   organismeLogoBase64,
+  prefill,
   templateConfig,
   templateAssets,
   templateVariables,
@@ -121,7 +155,9 @@ const FicheEvaluationPage: React.FC<FicheEvaluationPageProps> = ({
   const traineeName =
     `${inscription.trainee?.lastName ?? ""} ${inscription.trainee?.firstName ?? ""}`.trim();
   const formateurName =
+    prefill?.evaluatorName?.trim() ||
     `${formateur.lastName ?? ""} ${formateur.firstName ?? ""}`.trim();
+  const scenarioTheme = prefill?.theme?.trim() || " ";
   const formattedDate = session.startDate
     ? dayjs(session.startDate).format("DD/MM/YYYY")
     : "";
@@ -198,7 +234,7 @@ const FicheEvaluationPage: React.FC<FicheEvaluationPageProps> = ({
         <Text style={[styles.fieldLabel, boldStyle]}>
           THEME de la mise en situation :
         </Text>
-        <Text style={styles.fieldValueLine}> </Text>
+        <Text style={styles.fieldValueLine}>{scenarioTheme}</Text>
       </View>
 
       <View style={[styles.tableOuter, accentBorder]}>
@@ -231,32 +267,55 @@ const FicheEvaluationPage: React.FC<FicheEvaluationPageProps> = ({
         </View>
 
         <View style={styles.tableBodyRow}>
-          <View style={styles.leftBlocksCol}>
-            {FICHE_EVALUATION_BLOCKS.map((block, index) => {
-              const isLast = index === FICHE_EVALUATION_BLOCKS.length - 1;
-              return (
-                <View
-                  key={block.title}
-                  wrap={false}
-                  style={isLast ? styles.blockRowLast : styles.blockRow}
-                >
-                  <View style={styles.blockCriteriaCell}>
-                    <Text style={[styles.blockTitle, boldStyle]}>
-                      {block.title}
+          {FICHE_EVALUATION_BLOCKS.map((block, index) => {
+            const isLast = index === FICHE_EVALUATION_BLOCKS.length - 1;
+            const res = prefill?.sectionResults[block.id];
+            const passed = res?.passed ?? null;
+            const comment = res?.comment?.trim() ?? "";
+            return (
+              <View
+                key={block.id}
+                wrap={false}
+                style={isLast ? styles.blockRowLast : styles.blockRow}
+              >
+                <View style={styles.blockCriteriaCell}>
+                  <Text style={[styles.blockTitle, boldStyle]}>
+                    {block.title}
+                  </Text>
+                  {block.items?.map((item) => (
+                    <Text key={item} style={styles.blockItem}>
+                      {item}
                     </Text>
-                    {block.items?.map((item) => (
-                      <Text key={item} style={styles.blockItem}>
-                        {item}
-                      </Text>
-                    ))}
-                  </View>
-                  <View style={styles.blockOuiCell} />
-                  <View style={styles.blockNonCell} />
+                  ))}
                 </View>
-              );
-            })}
-          </View>
-          <View style={styles.obsBodyCol} />
+                <View style={styles.blockOuiCell}>
+                  {passed === true && (
+                    <Text style={[styles.blockMarkText, boldStyle]}>X</Text>
+                  )}
+                </View>
+                <View style={styles.blockNonCell}>
+                  {passed === false && (
+                    <Text style={[styles.blockMarkText, boldStyle]}>X</Text>
+                  )}
+                </View>
+                <View style={styles.blockObsCell}>
+                  {comment.length > 0 && (
+                    <Text style={styles.blockObsText}>{comment}</Text>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+          {prefill?.globalObservation?.trim() && (
+            <View wrap={false} style={styles.globalObsRow}>
+              <Text style={[styles.globalObsTitle, boldStyle]}>
+                Observation générale :
+              </Text>
+              <Text style={styles.globalObsText}>
+                {prefill.globalObservation.trim()}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -279,23 +338,29 @@ export const FicheEvaluationDocument: React.FC<
   inscriptions,
   formateur,
   organismeLogoBase64,
+  practiceData,
   templateConfig,
   templateAssets,
   templateVariables,
 }) => (
   <Document>
-    {inscriptions.map((inscription) => (
-      <FicheEvaluationPage
-        key={inscription.id}
-        session={session}
-        inscription={inscription}
-        formateur={formateur}
-        organismeLogoBase64={organismeLogoBase64}
-        templateConfig={templateConfig}
-        templateAssets={templateAssets}
-        templateVariables={templateVariables}
-      />
-    ))}
+    {inscriptions.flatMap((inscription) =>
+      resolvePrefillsForInscription(inscription.id, practiceData).map(
+        (prefill, idx) => (
+          <FicheEvaluationPage
+            key={`${inscription.id}-${idx}`}
+            session={session}
+            inscription={inscription}
+            formateur={formateur}
+            organismeLogoBase64={organismeLogoBase64}
+            prefill={prefill}
+            templateConfig={templateConfig}
+            templateAssets={templateAssets}
+            templateVariables={templateVariables}
+          />
+        )
+      )
+    )}
   </Document>
 );
 
@@ -304,7 +369,7 @@ export function generateFicheEvaluationPDF(
   inscription: Inscription,
   formateur: FicheEvaluationFormateur,
   organismeLogoBase64?: string | null,
-  options?: TemplateRenderOptions
+  options?: TemplateRenderOptions & { practiceData?: SessionPracticeData }
 ) {
   return downloadPdfDocument(
     <FicheEvaluationDocument
@@ -312,6 +377,7 @@ export function generateFicheEvaluationPDF(
       inscriptions={[inscription]}
       formateur={formateur}
       organismeLogoBase64={organismeLogoBase64}
+      practiceData={options?.practiceData}
       templateConfig={options?.templateConfig}
       templateAssets={options?.templateAssets}
       templateVariables={options?.templateVariables}
@@ -325,7 +391,7 @@ export function generateAllFichesEvaluationPDF(
   inscriptions: Inscription[],
   formateur: FicheEvaluationFormateur,
   organismeLogoBase64?: string | null,
-  options?: TemplateRenderOptions
+  options?: TemplateRenderOptions & { practiceData?: SessionPracticeData }
 ) {
   return downloadPdfDocument(
     <FicheEvaluationDocument
@@ -333,6 +399,7 @@ export function generateAllFichesEvaluationPDF(
       inscriptions={inscriptions}
       formateur={formateur}
       organismeLogoBase64={organismeLogoBase64}
+      practiceData={options?.practiceData}
       templateConfig={options?.templateConfig}
       templateAssets={options?.templateAssets}
       templateVariables={options?.templateVariables}

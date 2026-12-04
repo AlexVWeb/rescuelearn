@@ -38,6 +38,7 @@ import {
 import {
   buildGroups,
   checkGroups,
+  formatSupervisionSummary,
   getMaxPerGroup,
   isCountedInscription,
   requiredGroupCount,
@@ -67,7 +68,9 @@ import {
 interface GroupsTabProps {
   sessionId: string;
   sessionType: string;
+  isFC?: boolean;
   sessionStatus: string;
+  responsablePedagogiqueId?: string | null;
   groups: TrainingGroup[];
   inscriptions: Inscription[];
   formateurs: SessionFormateurUser[];
@@ -76,7 +79,9 @@ interface GroupsTabProps {
 export function GroupsTab({
   sessionId,
   sessionType,
+  isFC = false,
   sessionStatus,
+  responsablePedagogiqueId = null,
   groups,
   inscriptions,
   formateurs,
@@ -123,6 +128,7 @@ export function GroupsTab({
 
   const warnings = checkGroups({
     type: sessionType,
+    isFC,
     groups: groups.map((g) => ({
       id: g.id,
       name: g.name,
@@ -132,6 +138,8 @@ export function GroupsTab({
       traineeCount: board[g.id]?.length ?? 0,
     })),
     formateurCount: formateurs.length,
+    formateurIds: [...formateurIds],
+    responsablePedagogiqueId,
     unassignedCount: board[UNASSIGNED].length,
   });
 
@@ -244,7 +252,12 @@ export function GroupsTab({
       .map((id) => ({ id, label: columnLabel(id) }));
 
   const totalTrainees = activeInscriptions.length;
-  const required = requiredGroupCount(sessionType, totalTrainees);
+  const required = requiredGroupCount(sessionType, totalTrainees, isFC);
+  const supervisionSummary = formatSupervisionSummary(
+    sessionType,
+    totalTrainees,
+    isFC
+  );
 
   function renderColumn(id: string) {
     const group = groups.find((g) => g.id === id);
@@ -297,8 +310,10 @@ export function GroupsTab({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-muted-foreground text-sm">
           {totalTrainees} apprenants · {formateurs.length} formateur(s)
-          {max !== null &&
-            ` · ${sessionType} : ${max} max/formateur → ${required} groupe(s) requis`}
+          {supervisionSummary
+            ? ` · ${supervisionSummary}`
+            : max !== null &&
+              ` · ${sessionType} : ${max} max/formateur → ${required} groupe(s) requis`}
         </p>
         {!readOnly && (
           <div className="flex flex-wrap gap-2">
@@ -313,6 +328,7 @@ export function GroupsTab({
             </Button>
             <GenerateGroupsDialog
               sessionType={sessionType}
+              isFC={isFC}
               traineeCount={totalTrainees}
               formateurCount={formateurs.length}
               hasExistingGroups={groups.length > 0}

@@ -84,6 +84,15 @@ describe("sectionsOf", () => {
       "resultats",
       "documents",
     ]);
+    expect(sectionsOf("animate")).toEqual([
+      "emargement",
+      "quiz",
+      "mises_en_situation",
+    ]);
+    expect(sectionsOf("animate", ["quiz"])).toEqual([
+      "emargement",
+      "mises_en_situation",
+    ]);
   });
 });
 

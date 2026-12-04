@@ -322,4 +322,123 @@ describe("pdf-fise (PSC, PSE1, PSE2)", () => {
     expect(text[1]).toContain("ENTETE_PAGE_2_GRILLE");
     expect(text[1]).not.toContain("ENTETE_PAGE_1_FISE");
   });
+
+  it("pré-remplit la FISE PSC et la FISE PSE2 depuis les données de mises en situation", async () => {
+    const pscBuf = await generateFisePDFBuffer(
+      {
+        title: "PSC",
+        type: "PSC",
+        location: "Lyon",
+        startDate: new Date("2026-06-15T00:00:00.000Z"),
+        slots: baseSlots,
+      },
+      sampleInscription,
+      formateur,
+      null,
+      {
+        practiceData: {
+          scenarios: [
+            {
+              id: "sc-psc",
+              trainingSessionId: "sess-1",
+              createdById: "u-1",
+              createdByName: "Paul Durand",
+              groupId: null,
+              position: 0,
+              title: "Malaise bureau",
+              theme: "Malaise — douleur thoracique",
+              description: null,
+              expectedCriteria: null,
+              targetTechniqueIds: [],
+              source: "manual",
+              createdAt: "2026-12-03T10:00:00Z",
+              updatedAt: "2026-12-03T10:00:00Z",
+            },
+          ],
+          evaluations: [
+            {
+              id: "ev-psc",
+              scenarioId: "sc-psc",
+              inscriptionId: "ins-1",
+              evaluatorId: "u-1",
+              evaluatorName: "Paul Durand",
+              role: "sauveteur",
+              status: "valide",
+              sectionResults: { secourir: { passed: true, comment: "OK" } },
+              validatedTechniqueIds: [],
+              globalObservation: "Excellente posture de sauveteur",
+              evaluatedAt: "2026-12-03T11:00:00Z",
+              updatedAt: "2026-12-03T11:00:00Z",
+            },
+          ],
+          followUps: [
+            {
+              id: "fu-psc",
+              inscriptionId: "ins-1",
+              attendedAllPhases: true,
+              performedAllWorkshops: true,
+              participatedInScenario: null,
+              primaryScenarioTheme: null,
+              certificateDelivered: true,
+              workshopTechniqueIds: [],
+              allTechniquesValidated: null,
+              fiseObservations:
+                "Très bonne participation tout au long du stage",
+              updatedAt: "2026-12-03T12:00:00Z",
+            },
+          ],
+        },
+      }
+    );
+
+    const { text: pscText } = await extractText(new Uint8Array(pscBuf), {
+      mergePages: true,
+    });
+    const normalizedPscText = pscText.replace(/\s+/g, " ");
+    expect(normalizedPscText).toContain("Malaise — douleur thoracique");
+    expect(normalizedPscText).toContain("[X] OUI");
+    expect(normalizedPscText).toContain(
+      "Très bonne participation tout au long du stage"
+    );
+
+    const pse2Buf = await generateFisePDFBuffer(
+      {
+        title: "PSE2",
+        type: "PSE2",
+        location: "Lyon",
+        startDate: new Date("2026-06-15T00:00:00.000Z"),
+        slots: baseSlots,
+      },
+      sampleInscription,
+      formateur,
+      null,
+      {
+        practiceData: {
+          scenarios: [],
+          evaluations: [],
+          followUps: [
+            {
+              id: "fu-pse2",
+              inscriptionId: "ins-1",
+              attendedAllPhases: null,
+              performedAllWorkshops: null,
+              participatedInScenario: null,
+              primaryScenarioTheme: null,
+              certificateDelivered: null,
+              workshopTechniqueIds: ["pse2.traumatismes.plan_dur"],
+              allTechniquesValidated: false,
+              fiseObservations: "Reste à valider le brancard cuillère",
+              updatedAt: "2026-12-03T12:00:00Z",
+            },
+          ],
+        },
+      }
+    );
+
+    const { text: pse2Pages } = await extractText(new Uint8Array(pse2Buf), {
+      mergePages: false,
+    });
+    expect(pse2Pages[1]).toContain("[X] NON");
+    expect(pse2Pages[1]).toContain("Reste à valider le brancard cuillère");
+  });
 });

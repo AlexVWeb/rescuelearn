@@ -12,164 +12,16 @@ import {
   resolvePdfFont,
 } from "@/lib/document-builder/pdf/pdf-styles";
 import { Slot, Inscription } from "../types";
+import {
+  PSE1_LEFT_GROUPS,
+  PSE1_RIGHT_SECTIONS,
+  PSE2_SECTIONS,
+  type PseLevel,
+  type PseTechniqueSection,
+} from "@/lib/training/practice-grids";
+import type { ResolvedPseFiseData } from "@/lib/training/practice-schemas";
 
-// ──────────────────────────────────────────────────────────────────────────
-// TECHNIQUES (Annexe 1 du référentiel interne SFCB – PSE 1 et PSE 2)
-// ──────────────────────────────────────────────────────────────────────────
-
-export type PseLevel = "PSE1" | "PSE2";
-
-interface TechniqueSection {
-  /** Absent : suite de la catégorie de la colonne précédente */
-  title?: string;
-  techniques: string[];
-}
-
-/**
- * Colonne de gauche : un tableau par groupe (le premier porte l'en-tête),
- * comme dans le référentiel
- */
-const PSE1_LEFT: TechniqueSection[][] = [
-  [
-    {
-      title: "Attitude et comportement :",
-      techniques: [
-        "Évaluation de l'impact psychologique",
-        "Stabiliser l'état psycho-physiologique d'une victime",
-        "L'écoute active",
-        "La respiration contrôlée",
-        "La focalisation / défocalisation attentionnelle",
-      ],
-    },
-    {
-      title: "Bilans :",
-      techniques: [
-        "Retournement à deux secouristes",
-        "Retournement d'urgence à un secouriste",
-        "Gestes complémentaires d'examen",
-        "Interrogatoire de la victime",
-        "Mesure de la glycémie capillaire",
-        "Mesure de la pression artérielle",
-        "Mesure de la saturation pulsée en oxygène",
-        "Mesure de la température",
-        "Recherche d'une détresse vitale",
-        "Repérage en cas de nombreuses victimes",
-      ],
-    },
-  ],
-  [
-    {
-      title: "Protection et sécurité :",
-      techniques: ["Dégagement d'urgence"],
-    },
-  ],
-  [
-    {
-      title: "Hygiène et asepsie :",
-      techniques: [
-        "Équipement en moyens de protection contre les agents infectieux",
-        "Friction des mains",
-        "Lavage des mains",
-        "Mise en place de gants stériles",
-        "Nettoyage et désinfection d'un véhicule ou d'un local",
-        "Nettoyage et désinfection du matériel",
-        "Retrait de gants à usage unique",
-        "Utilisation des détergents et désinfectants",
-        "Utilisation des emballages à élimination de déchets",
-      ],
-    },
-  ],
-  [
-    {
-      title: "Malaises et affection spécifiques :",
-      techniques: [
-        "Positions d'attente et de transport",
-        "Aide à la prise de médicaments",
-        "Manœuvres physiques",
-      ],
-    },
-  ],
-];
-
-const PSE1_RIGHT: TechniqueSection[] = [
-  {
-    title: "Urgences vitales :",
-    techniques: [
-      "Administration d'oxygène par insufflation",
-      "Aspiration de mucosités",
-      "Compression manuelle",
-      "Compressions thoraciques",
-      "Désobstruction par la méthode des claques dans le dos",
-      "Désobstruction par la méthode des compressions abdominales",
-      "Désobstruction par la méthode des compressions thoraciques",
-      "Garrot",
-      "Libération des voies aériennes chez une victime assise",
-      "Libération des voies aériennes chez une victime non traumatisée",
-      "Libération des voies aériennes chez une victime traumatisée",
-      "Mise en place d'une canule oropharyngée",
-      "Pansement compressif",
-      "Pansement imbibé de substance hémostatique",
-      "Utilisation d'un défibrillateur automatisé externe",
-      "Ventilation artificielle par une méthode orale",
-      "Ventilation artificielle par un insufflateur manuel",
-      "Position latérale de sécurité à deux secouristes",
-      "Position latérale de sécurité à un secouriste",
-      "Administration d'oxygène par inhalation",
-      "Utilisation d'une bouteille d'oxygène",
-    ],
-  },
-  {
-    title: "Traumatismes :",
-    techniques: [
-      "Immobilisation d'un membre au moyen d'une attelle à dépression",
-      "Immobilisation d'un membre au moyen d'une attelle modulable",
-      "Immobilisation d'un membre supérieur au moyen d'écharpes",
-      "Maintien de la tête en position neutre",
-      "Pose d'un collier cervical (allongé et assis)",
-      "Retrait d'un casque de protection",
-      "Application de froid",
-      "Emballage au moyen d'un pansement stérile",
-      "Maintien d'un pansement",
-      "Pansement",
-      "Utilisation d'un lot membre arraché ou sectionné",
-    ],
-  },
-  {
-    title: "Relevage et brancardage :",
-    techniques: ["Préparation d'un dispositif de portage"],
-  },
-];
-
-const PSE2_TABLES: TechniqueSection[] = [
-  {
-    title: "Traumatismes",
-    techniques: [
-      "Contention pelvienne",
-      "Immobilisation d'un membre inférieur au moyen d'une attelle à traction",
-      "Immobilisation générale sur un plan dur",
-      "Immobilisation générale sur un matelas à dépression",
-      "Pose de l'attelle cervico-thoracique",
-      "Réalignement de membre",
-    ],
-  },
-  {
-    title: "Relevage et brancardage :",
-    techniques: [
-      "Aide à la marche",
-      "Arrimage de la victime",
-      "Brancardage à quatre secouristes",
-      "Brancardage à trois secouristes",
-      "Déplacement d'une victime à l'aide d'une chaise de transport",
-      "Déplacement d'une victime non valide",
-      "Installation d'une victime dans un vecteur de transport",
-      "Relevage à l'aide d'un brancard cuillère",
-      "Relevage à quatre secouristes",
-      "Relevage à trois secouristes",
-      "Relevage d'une victime en position particulière",
-      "Transfert d'une victime à l'aide d'une alèse portoir",
-    ],
-  },
-];
+export type { PseLevel };
 
 const LEVEL_LABELS: Record<PseLevel, string> = {
   PSE1: "PREMIERS SECOURS EN EQUIPE DE NIVEAU 1",
@@ -287,6 +139,13 @@ const styles = StyleSheet.create({
   },
   techniqueCheck: {
     borderLeft: "1 solid #000",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  techniqueMark: {
+    fontSize: 8.5,
+    fontFamily: BOLD,
+    textAlign: "center",
   },
   footnote: {
     fontSize: 7.5,
@@ -327,6 +186,14 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontFamily: BOLD,
     marginTop: 4,
+  },
+  observationsText: {
+    fontSize: 8.5,
+    marginTop: 2,
+    lineHeight: 1.3,
+  },
+  summaryChoiceSelected: {
+    backgroundColor: "#b8d4f4",
   },
 });
 
@@ -394,13 +261,21 @@ const PSE2_THEME: TechniqueTableTheme = {
 };
 
 const TechniqueTable: React.FC<{
-  sections: TechniqueSection[];
+  sections: readonly PseTechniqueSection[];
   theme: TechniqueTableTheme;
   documentTheme?: DocumentTheme;
+  validatedTechniqueIds?: ReadonlySet<string>;
   style?: React.ComponentProps<typeof View>["style"];
   /** Faux : tableau de suite, sans la ligne jaune d'en-tête */
   showHeader?: boolean;
-}> = ({ sections, theme, documentTheme, style, showHeader = true }) => {
+}> = ({
+  sections,
+  theme,
+  documentTheme,
+  validatedTechniqueIds,
+  style,
+  showHeader = true,
+}) => {
   const boldFont = documentTheme
     ? resolvePdfFont(documentTheme.fontFamily, "bold")
     : BOLD;
@@ -428,7 +303,7 @@ const TechniqueTable: React.FC<{
         </View>
       )}
       {sections.map((section, si) => (
-        <View key={section.title ?? si}>
+        <View key={section.id ?? si}>
           {section.title && (
             <View
               style={[
@@ -446,27 +321,38 @@ const TechniqueTable: React.FC<{
               </Text>
             </View>
           )}
-          {section.techniques.map((technique) => (
-            <View
-              key={technique}
-              style={[styles.techniqueRow, { minHeight: theme.rowMinHeight }]}
-              wrap={false}
-            >
-              <View style={styles.techniqueLabel}>
-                <Text
-                  style={{
-                    fontSize: theme.fontSize,
-                    fontFamily: theme.bold ? boldFont : normalFont,
-                  }}
-                >
-                  {technique}
-                </Text>
-              </View>
+          {section.techniques.map((technique) => {
+            const isValidated = validatedTechniqueIds?.has(technique.id);
+            return (
               <View
-                style={[styles.techniqueCheck, { width: theme.checkWidth }]}
-              />
-            </View>
-          ))}
+                key={technique.id}
+                style={[styles.techniqueRow, { minHeight: theme.rowMinHeight }]}
+                wrap={false}
+              >
+                <View style={styles.techniqueLabel}>
+                  <Text
+                    style={{
+                      fontSize: theme.fontSize,
+                      fontFamily: theme.bold ? boldFont : normalFont,
+                    }}
+                  >
+                    {technique.label}
+                  </Text>
+                </View>
+                <View
+                  style={[styles.techniqueCheck, { width: theme.checkWidth }]}
+                >
+                  {isValidated && (
+                    <Text
+                      style={[styles.techniqueMark, { fontFamily: boldFont }]}
+                    >
+                      X
+                    </Text>
+                  )}
+                </View>
+              </View>
+            );
+          })}
         </View>
       ))}
     </View>
@@ -663,11 +549,14 @@ const InfoPage: React.FC<InfoPageProps> = ({
  * Page 2 PSE 1 : grille sur 2 colonnes dans un cadre, synthèse en pied de page
  * (même pied que le PSE 2, conforme au référentiel)
  */
-const Pse1EvaluationPage: React.FC<EvaluationPageProps & ChromeThemeProps> = ({
+const Pse1EvaluationPage: React.FC<
+  EvaluationPageProps & ChromeThemeProps & { pseFise?: ResolvedPseFiseData }
+> = ({
   lastName,
   firstName,
   start,
   end,
+  pseFise,
   templateConfig,
   organismeLogoBase64,
   templateAssets,
@@ -713,21 +602,23 @@ const Pse1EvaluationPage: React.FC<EvaluationPageProps & ChromeThemeProps> = ({
         {/* Chaque colonne garde sa hauteur : pas de cadre étiré sous la plus courte */}
         <View style={[styles.row, { gap: 24, alignItems: "flex-start" }]}>
           <View style={{ flex: 1 }}>
-            {PSE1_LEFT.map((group, i) => (
+            {PSE1_LEFT_GROUPS.map((group, i) => (
               <TechniqueTable
-                key={group[0].title}
+                key={group[0].id}
                 sections={group}
                 theme={PSE1_THEME}
                 documentTheme={theme}
+                validatedTechniqueIds={pseFise?.validatedTechniqueIds}
                 showHeader={i === 0}
                 style={i > 0 ? { marginTop: 10 } : undefined}
               />
             ))}
           </View>
           <TechniqueTable
-            sections={PSE1_RIGHT}
+            sections={PSE1_RIGHT_SECTIONS}
             theme={PSE1_THEME}
             documentTheme={theme}
+            validatedTechniqueIds={pseFise?.validatedTechniqueIds}
             style={{ flex: 1 }}
           />
         </View>
@@ -742,16 +633,35 @@ const Pse1EvaluationPage: React.FC<EvaluationPageProps & ChromeThemeProps> = ({
         <Text style={[styles.summaryLabel, { fontFamily: boldFont }]}>
           Chaque technique a été réalisée correctement au moins 1 fois
         </Text>
-        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
-          OUI
+        <Text
+          style={[
+            styles.summaryChoice,
+            { fontFamily: boldFont },
+            pseFise?.allTechniquesValidated === true
+              ? styles.summaryChoiceSelected
+              : {},
+          ]}
+        >
+          {pseFise?.allTechniquesValidated === true ? "[X] OUI" : "OUI"}
         </Text>
-        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
-          NON
+        <Text
+          style={[
+            styles.summaryChoice,
+            { fontFamily: boldFont },
+            pseFise?.allTechniquesValidated === false
+              ? styles.summaryChoiceSelected
+              : {},
+          ]}
+        >
+          {pseFise?.allTechniquesValidated === false ? "[X] NON" : "NON"}
         </Text>
       </View>
       <Text style={[styles.observations, { fontFamily: boldFont }]}>
         Observations :
       </Text>
+      {pseFise?.observations ? (
+        <Text style={styles.observationsText}>{pseFise.observations}</Text>
+      ) : null}
     </SharedChromePage>
   );
 };
@@ -759,7 +669,10 @@ const Pse1EvaluationPage: React.FC<EvaluationPageProps & ChromeThemeProps> = ({
 /**
  * Page 2 PSE 2 : deux tableaux sur une colonne (identité en bas de page 1)
  */
-const Pse2EvaluationPage: React.FC<ChromeThemeProps> = ({
+const Pse2EvaluationPage: React.FC<
+  ChromeThemeProps & { pseFise?: ResolvedPseFiseData }
+> = ({
+  pseFise,
   templateConfig,
   organismeLogoBase64,
   templateAssets,
@@ -818,12 +731,13 @@ const Pse2EvaluationPage: React.FC<ChromeThemeProps> = ({
         >
           EVALUATION DES TECHNIQUES ET PROCEDURES PSE2
         </Text>
-        {PSE2_TABLES.map((section) => (
+        {PSE2_SECTIONS.map((section) => (
           <TechniqueTable
-            key={section.title}
+            key={section.id}
             sections={[section]}
             theme={PSE2_THEME}
             documentTheme={theme}
+            validatedTechniqueIds={pseFise?.validatedTechniqueIds}
             style={{ width: "93%", marginBottom: 12 }}
           />
         ))}
@@ -838,16 +752,35 @@ const Pse2EvaluationPage: React.FC<ChromeThemeProps> = ({
         <Text style={[styles.summaryLabel, { fontFamily: boldFont }]}>
           Chaque technique a été réalisée correctement au moins 1 fois
         </Text>
-        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
-          OUI
+        <Text
+          style={[
+            styles.summaryChoice,
+            { fontFamily: boldFont },
+            pseFise?.allTechniquesValidated === true
+              ? styles.summaryChoiceSelected
+              : {},
+          ]}
+        >
+          {pseFise?.allTechniquesValidated === true ? "[X] OUI" : "OUI"}
         </Text>
-        <Text style={[styles.summaryChoice, { fontFamily: boldFont }]}>
-          NON
+        <Text
+          style={[
+            styles.summaryChoice,
+            { fontFamily: boldFont },
+            pseFise?.allTechniquesValidated === false
+              ? styles.summaryChoiceSelected
+              : {},
+          ]}
+        >
+          {pseFise?.allTechniquesValidated === false ? "[X] NON" : "NON"}
         </Text>
       </View>
       <Text style={[styles.observations, { fontFamily: boldFont }]}>
         Observations :
       </Text>
+      {pseFise?.observations ? (
+        <Text style={styles.observationsText}>{pseFise.observations}</Text>
+      ) : null}
     </SharedChromePage>
   );
 };
@@ -862,6 +795,7 @@ export interface FisePsePagesProps extends ChromeThemeProps {
   inscription: Inscription;
   equipePedagogique: string[];
   responsablePedagogique?: string;
+  pseFise?: ResolvedPseFiseData;
   /** Charte spécifique de la page 2 (Grille d'évaluation PSE1/PSE2), sinon hérite de `templateConfig`. */
   grilleTemplateConfig?: ChromeThemeProps["templateConfig"];
 }
@@ -875,6 +809,7 @@ export const FisePsePages: React.FC<FisePsePagesProps> = ({
   inscription,
   equipePedagogique,
   responsablePedagogique,
+  pseFise,
   templateConfig,
   grilleTemplateConfig,
   organismeLogoBase64,
@@ -908,6 +843,7 @@ export const FisePsePages: React.FC<FisePsePagesProps> = ({
       {level === "PSE1" ? (
         <Pse1EvaluationPage
           {...evaluationProps}
+          pseFise={pseFise}
           templateConfig={page2Config}
           organismeLogoBase64={organismeLogoBase64}
           templateAssets={templateAssets}
@@ -915,6 +851,7 @@ export const FisePsePages: React.FC<FisePsePagesProps> = ({
         />
       ) : (
         <Pse2EvaluationPage
+          pseFise={pseFise}
           templateConfig={page2Config}
           organismeLogoBase64={organismeLogoBase64}
           templateAssets={templateAssets}

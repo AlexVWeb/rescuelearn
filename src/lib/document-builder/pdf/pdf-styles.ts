@@ -3,7 +3,11 @@ import {
   type CanvasBlock,
   type DocumentFontFamily,
 } from "@/lib/document-builder";
-import { ensureDocumentBuilderFontsRegistered } from "./fonts";
+import {
+  PDF_SYMBOL_FALLBACK_FONT,
+  ensureDocumentBuilderFontsRegistered,
+  ensureSymbolFallbackFontRegistered,
+} from "./fonts";
 
 const FONT_MAP: Record<
   DocumentFontFamily,
@@ -48,6 +52,20 @@ export function resolvePdfFont(
   if (weight === "bold") return entry.bold;
   if (italic) return entry.italic;
   return entry.normal;
+}
+
+/**
+ * Retourne une pile de polices `@react-pdf/renderer` avec repli automatique vers
+ * `NotoSansSymbols2` afin que les cases à cocher (`☐`, `☑`, `☒`) et symboles Unicode
+ * hors WinAnsi s'affichent quelle que soit la police principale du thème.
+ */
+export function resolvePdfFontStack(
+  family: DocumentFontFamily,
+  weight: "normal" | "bold" = "normal",
+  italic = false
+): string[] {
+  ensureSymbolFallbackFontRegistered();
+  return [resolvePdfFont(family, weight, italic), PDF_SYMBOL_FALLBACK_FONT];
 }
 
 export function formatPageNumberText(
