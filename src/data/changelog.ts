@@ -10,6 +10,22 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "quiz-multijoueur-animer-session",
+    title: "Quiz Multijoueur Intégré à la Phase « Animer »",
+    description:
+      "Animez des quiz de positionnement, de révision ou de bilan directement dans vos sessions de formation : vos stagiaires rejoignent en 1 clic depuis leur Espace Stagiaire et vous supervisez chaque réponse en temps réel.",
+    date: "2026-12-04",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Nouveau module activable par organisme ajoutant l'onglet « Quiz » dans la phase Animer de vos sessions (compatible co-animation entre tous les formateurs de la session).",
+      "Cockpit formateur temps réel à 360° : radar de présence de tous les inscrits (connecté, en réflexion, en veille ou non rejoint), histogramme en direct des choix A/B/C/D avec détail nominatif au clic, matrice Stagiaires × Questions et alertes sur les notions à reprendre.",
+      "Pilotage pédagogique complet : mise en pause du chronomètre, révélation de la correction au moment choisi, passage manuel à la question suivante et Mode Projection salle plein écran anonymisé.",
+      "Connexion en 1 clic depuis le portail /espace sans saisie de pseudo, reprise automatique après mise en veille mobile et consultation des corrections après la session.",
+      "Traçabilité pédagogique automatique : badges de scores et de progression Avant/Après dans l'onglet Résultats, historique sur la fiche stagiaire, export CSV et nouveau document PDF dédié « Bilan pédagogique des quiz ».",
+    ],
+  },
+  {
     id: "edition-en-ligne-creneaux-planifies",
     title: "Édition en Ligne des Créneaux Planifiés",
     description:

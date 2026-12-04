@@ -65,12 +65,22 @@ describe("GET /api/cron/cleanup-sessions", () => {
     expect(mockPrisma.quizSession.updateMany).toHaveBeenCalledWith({
       where: {
         status: { in: ["LOBBY", "IN_PROGRESS"] },
-        updatedAt: { lt: expect.any(Date) },
+        OR: [
+          { trainingSessionId: null, updatedAt: { lt: expect.any(Date) } },
+          {
+            trainingSessionId: { not: null },
+            updatedAt: { lt: expect.any(Date) },
+          },
+        ],
       },
       data: {
         status: "FINISHED",
         currentQuestionId: null,
         currentQuestionStartedAt: null,
+        currentQuestionRevealedAt: null,
+        pausedAt: null,
+        pausedRemainingMs: null,
+        finishedAt: expect.any(Date),
       },
     });
   });

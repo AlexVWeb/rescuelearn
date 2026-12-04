@@ -189,8 +189,20 @@ export interface ExternalTraining {
   updatedAt: Date;
 }
 
+export interface InscriptionQuizScoreSummary {
+  quizSessionId: string;
+  quizTitle: string;
+  label: string | null;
+  purpose: string | null;
+  accuracyPercent: number;
+  correctCount: number;
+  totalQuestions: number;
+  passed: boolean;
+}
+
 export interface InscriptionWithSession extends Inscription {
   trainingSession: TrainingSession;
+  quizScores?: InscriptionQuizScoreSummary[];
 }
 
 export interface TraineeWithHistory extends Trainee {

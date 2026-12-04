@@ -168,6 +168,7 @@ model TrainingGroup {
   formateur         User?              @relation(fields: [formateurId], references: [id], onDelete: SetNull)
   inscriptions      Inscription[]
   practiceScenarios PracticeScenario[]
+  quizSessions      QuizSession[]
 
   @@index([trainingSessionId])
   @@index([formateurId])

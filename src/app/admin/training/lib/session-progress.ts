@@ -23,6 +23,7 @@ export const SESSION_PHASES = {
     label: "Animer",
     sections: {
       emargement: "Émargement",
+      quiz: "Quiz",
       mises_en_situation: "Mises en situation",
     },
   },

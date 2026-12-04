@@ -15,3 +15,4 @@ export * from "./evaluations";
 export * from "./welcome-kits";
 export * from "./practice";
 export * from "./practice-ai";
+export * from "./quiz";

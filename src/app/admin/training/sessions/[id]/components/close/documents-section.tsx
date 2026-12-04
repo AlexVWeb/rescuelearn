@@ -4,6 +4,7 @@ import { logger } from "@/lib/logger";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  BarChart3,
   ClipboardCheck,
   ClipboardList,
   FileDown,
@@ -31,9 +32,11 @@ import {
 import { downloadFisePDF, downloadAllFisePDF } from "../../../../lib/pdf-fise";
 import { downloadPvPDF } from "@/lib/documents/croix-blanche/pdf-pv";
 import { generateEmargementPDF } from "../../../../lib/pdf-emargement";
+import { downloadQuizBilanPDF } from "../../../../lib/pdf-quiz-bilan";
 import type { Inscription, Slot } from "../../../../types";
 import type { AttestationSigning } from "@/app/admin/training/actions";
 import type { SessionPracticeData } from "@/lib/training/practice-schemas";
+import type { SessionQuizData } from "@/lib/training/quiz-schemas";
 import { AttestationsPublication } from "./attestations-publication";
 import {
   availableDocuments,
@@ -72,6 +75,7 @@ interface DocumentsSectionProps {
   organisme: DocumentOrganisme;
   documentTemplates?: OrganismeTemplatesClientData;
   practiceData?: SessionPracticeData;
+  quizData?: SessionQuizData;
 }
 
 export function DocumentsSection({
@@ -85,6 +89,7 @@ export function DocumentsSection({
   organisme,
   documentTemplates,
   practiceData,
+  quizData,
 }: DocumentsSectionProps) {
   // PDF en cours de génération : clé du document ou id d'une inscription
   const [generating, setGenerating] = useState<string | null>(null);
@@ -289,9 +294,31 @@ export function DocumentsSection({
         ]
       : []),
   ];
-  const sessionDocuments = allDocuments.filter((doc) =>
-    available.has(doc.type)
-  );
+  const sessionDocuments = [
+    ...allDocuments.filter((doc) => available.has(doc.type)),
+    ...(quizData && quizData.groupStats.finishedCount > 0
+      ? [
+          {
+            key: "quiz-bilan",
+            icon: BarChart3,
+            title: "Bilan pédagogique des quiz",
+            description: `${quizData.groupStats.finishedCount} quiz terminé${quizData.groupStats.finishedCount > 1 ? "s" : ""} · Scores nominatifs, progression et synthèse par thème (Qualiopi).`,
+            disabled: empty,
+            run: () =>
+              downloadQuizBilanPDF({
+                session,
+                inscriptions,
+                quizData,
+                headerLines,
+                organismeLogoBase64,
+                formateurName: [formateur.firstName, formateur.lastName]
+                  .filter(Boolean)
+                  .join(" "),
+              }),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="space-y-6">

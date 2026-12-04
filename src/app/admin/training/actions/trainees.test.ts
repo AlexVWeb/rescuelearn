@@ -33,6 +33,10 @@ const mockPrisma = vi.hoisted(() => ({
     findUnique: vi.fn(),
     create: vi.fn(),
   },
+  quizParticipant: {
+    updateMany: vi.fn(),
+  },
+  $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
 }));
 
 vi.mock("@/lib/context", () => ({
@@ -41,6 +45,7 @@ vi.mock("@/lib/context", () => ({
 }));
 
 vi.mock("@/lib/prisma", () => ({
+  prisma: mockPrisma,
   withOrganisme: vi.fn().mockReturnValue(mockPrisma),
 }));
 
@@ -235,11 +240,18 @@ describe("Trainee Actions", () => {
   });
 
   describe("deleteTrainee", () => {
-    it("deletes a trainee", async () => {
+    it("anonymise les pseudos quiz avant de supprimer un stagiaire (RGPD)", async () => {
+      mockPrisma.trainee.findFirst.mockResolvedValue({ id: "t1" });
+      mockPrisma.quizParticipant.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.trainee.delete.mockResolvedValue({ id: "t1" });
 
       await deleteTrainee("t1");
 
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.quizParticipant.updateMany).toHaveBeenCalledWith({
+        where: { traineeId: "t1" },
+        data: { nickname: "Stagiaire #t1" },
+      });
       expect(mockPrisma.trainee.delete).toHaveBeenCalledWith({
         where: { id: "t1", organismeId: "org-1" },
       });

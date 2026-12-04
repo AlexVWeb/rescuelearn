@@ -119,6 +119,13 @@ export const RetentionService = {
             inscriptions: {
               updateMany: { where: {}, data: { accessTokenHash: null } },
             },
+            // Anonymise les pseudos générés dans les sessions de quiz
+            quizParticipations: {
+              updateMany: {
+                where: {},
+                data: { nickname: `Stagiaire #${trainee.id.slice(-6)}` },
+              },
+            },
           },
         });
         totalAnonymized++;
@@ -181,9 +188,15 @@ export const RetentionService = {
           }
         }
 
-        await prisma.trainee.delete({
-          where: { id: trainee.id },
-        });
+        await prisma.$transaction([
+          prisma.quizParticipant.updateMany({
+            where: { traineeId: trainee.id },
+            data: { nickname: `Stagiaire #${trainee.id.slice(-6)}` },
+          }),
+          prisma.trainee.delete({
+            where: { id: trainee.id },
+          }),
+        ]);
         totalPurged++;
       }
     }

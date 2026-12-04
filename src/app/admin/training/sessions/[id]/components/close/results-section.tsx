@@ -44,6 +44,7 @@ import {
   resolvePseFiseData,
   type SessionPracticeData,
 } from "@/lib/training/practice-schemas";
+import type { SessionQuizData } from "@/lib/training/quiz-schemas";
 
 type AttestationResult =
   (typeof ATTESTATION_RESULT)[keyof typeof ATTESTATION_RESULT];
@@ -55,6 +56,7 @@ interface ResultsSectionProps {
   slots: Slot[];
   inscriptions: Inscription[];
   practiceData?: SessionPracticeData;
+  quizData?: SessionQuizData;
 }
 
 export function ResultsSection({
@@ -64,6 +66,7 @@ export function ResultsSection({
   slots,
   inscriptions,
   practiceData,
+  quizData,
 }: ResultsSectionProps) {
   const router = useRouter();
   const [, startRefresh] = useTransition();
@@ -117,6 +120,19 @@ export function ResultsSection({
         practiceBadge = `Suivi FISE ${okCount}/3`;
       }
     }
+    const quizSummary = quizData?.byInscription[i.id];
+    let quizBadge: string | null = null;
+    if (quizSummary) {
+      if (
+        quizSummary.positioningPercent !== null &&
+        quizSummary.latestRevisionOrEvalPercent !== null
+      ) {
+        const delta = quizSummary.progressionDelta ?? 0;
+        quizBadge = `Quiz ${quizSummary.positioningPercent}% → ${quizSummary.latestRevisionOrEvalPercent}% (${delta >= 0 ? "+" : ""}${delta} pts)`;
+      } else if (quizSummary.overallAveragePercent !== null) {
+        quizBadge = `Quiz ${quizSummary.overallAveragePercent}%`;
+      }
+    }
     return {
       ...i,
       status: pendingStatus[i.id] ?? i.status,
@@ -124,6 +140,7 @@ export function ResultsSection({
       suggestion: suggestOutcome(i, slots),
       validated: countValidatedEmargements(i, slots),
       practiceBadge,
+      quizBadge,
     };
   });
 
@@ -320,6 +337,9 @@ export function ResultsSection({
                             <Badge variant="secondary">
                               {row.practiceBadge}
                             </Badge>
+                          )}
+                          {row.quizBadge && (
+                            <Badge variant="outline">{row.quizBadge}</Badge>
                           )}
                           {row.suggestion === "a_verifier" &&
                             row.status === INSCRIPTION_STATUS.INSCRIT && (

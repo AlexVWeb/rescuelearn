@@ -118,6 +118,7 @@ export async function joinQuizSessionAction(code: string, nickname: string) {
       where: {
         code: code.toUpperCase(),
         status: "LOBBY",
+        trainingSessionId: null,
       },
     });
 
@@ -205,7 +206,7 @@ export async function startQuizSessionAction(sessionId: string) {
       },
     });
 
-    if (!session) {
+    if (!session || session.trainingSessionId) {
       return { success: false, error: "Session introuvable" };
     }
 
@@ -259,6 +260,7 @@ export async function submitAnswerAction(
 
     if (
       !session ||
+      session.trainingSessionId ||
       session.status !== "IN_PROGRESS" ||
       session.currentQuestionId !== questionId
     ) {
@@ -395,7 +397,11 @@ export async function nextQuestionAction(sessionId: string) {
       },
     });
 
-    if (!session || session.status !== "IN_PROGRESS") {
+    if (
+      !session ||
+      session.trainingSessionId ||
+      session.status !== "IN_PROGRESS"
+    ) {
       return { success: false, error: "Session introuvable ou non active" };
     }
 
@@ -447,7 +453,10 @@ export async function getLeaderboardAction(
 ): Promise<{ success: boolean; data?: ParticipantScore[]; error?: string }> {
   try {
     const participants = await prisma.quizParticipant.findMany({
-      where: { sessionId },
+      where: {
+        sessionId,
+        session: { trainingSessionId: null },
+      },
       select: {
         id: true,
         nickname: true,
@@ -475,7 +484,10 @@ export async function getQuizSessionStateAction(
 ) {
   try {
     const session = await prisma.quizSession.findFirst({
-      where: { code: code.toUpperCase() },
+      where: {
+        code: code.toUpperCase(),
+        trainingSessionId: null,
+      },
       include: {
         quiz: {
           include: {
@@ -490,7 +502,7 @@ export async function getQuizSessionStateAction(
       },
     });
 
-    if (!session) {
+    if (!session || session.trainingSessionId) {
       return { success: false, error: "Session introuvable" };
     }
 

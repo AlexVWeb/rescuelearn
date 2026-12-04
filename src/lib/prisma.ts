@@ -109,6 +109,26 @@ export function decryptData<T>(data: T, fields: string[]): T {
     res.inscription = decryptData(res.inscription, []);
   }
 
+  if (res.trainingSession && typeof res.trainingSession === "object") {
+    res.trainingSession = decryptData(res.trainingSession, []);
+  }
+
+  if (res.participants && Array.isArray(res.participants)) {
+    res.participants = res.participants.map((p: unknown) => decryptData(p, []));
+  }
+
+  if (res.quizSessions && Array.isArray(res.quizSessions)) {
+    res.quizSessions = res.quizSessions.map((qs: unknown) =>
+      decryptData(qs, [])
+    );
+  }
+
+  if (res.quizParticipations && Array.isArray(res.quizParticipations)) {
+    res.quizParticipations = res.quizParticipations.map((qp: unknown) =>
+      decryptData(qp, [])
+    );
+  }
+
   if (res.trainee && typeof res.trainee === "object") {
     res.trainee = decryptData(res.trainee, TRAINEE_ENCRYPTED_FIELDS);
   }
@@ -280,6 +300,34 @@ export const prisma =
         },
       },
       trainingSession: {
+        async findMany({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
+        async findFirst({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
+        async findUnique({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
+      },
+      quizSession: {
+        async findMany({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
+        async findFirst({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
+        async findUnique({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
+      },
+      quizParticipant: {
+        async create({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
+        async upsert({ args, query }: QueryCb<unknown>) {
+          return decryptData(await query(args), []);
+        },
         async findMany({ args, query }: QueryCb<unknown>) {
           return decryptData(await query(args), []);
         },

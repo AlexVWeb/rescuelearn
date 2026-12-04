@@ -2,7 +2,7 @@
 import { logger } from "@/lib/logger";
 
 import { requireOrganisme, getTenantPrisma } from "@/lib/context";
-import { withOrganisme } from "@/lib/prisma";
+import { prisma, withOrganisme } from "@/lib/prisma";
 import {
   computeValidCompetences,
   computeNextExpiry,
@@ -99,16 +99,68 @@ export async function getTraineeWithHistory(
         orderBy: { trainingSession: { startDate: "desc" } },
       },
       externalTrainings: { orderBy: { obtainedAt: "desc" } },
+      quizParticipations: {
+        where: {
+          session: {
+            status: "FINISHED",
+            trainingSessionId: { not: null },
+          },
+        },
+        include: {
+          answers: { select: { isCorrect: true } },
+          session: {
+            select: {
+              id: true,
+              trainingSessionId: true,
+              label: true,
+              purpose: true,
+              finishedAt: true,
+              quiz: {
+                select: {
+                  title: true,
+                  passingScore: true,
+                  _count: { select: { questions: true } },
+                },
+              },
+            },
+          },
+        },
+      },
     },
   });
 
   if (!raw) return null;
 
+  const scoresBySessionId = new Map<
+    string,
+    NonNullable<TraineeWithHistory["inscriptions"][number]["quizScores"]>
+  >();
+  for (const qp of raw.quizParticipations ?? []) {
+    const tsId = qp.session.trainingSessionId;
+    const total = qp.session.quiz._count.questions;
+    if (!tsId || total === 0) continue;
+    const correct = qp.answers.filter((a) => a.isCorrect).length;
+    const accuracyPercent = Math.round((correct / total) * 100);
+    const list = scoresBySessionId.get(tsId) ?? [];
+    list.push({
+      quizSessionId: qp.session.id,
+      quizTitle: qp.session.quiz.title,
+      label: qp.session.label,
+      purpose: qp.session.purpose,
+      accuracyPercent,
+      correctCount: correct,
+      totalQuestions: total,
+      passed: accuracyPercent >= qp.session.quiz.passingScore,
+    });
+    scoresBySessionId.set(tsId, list);
+  }
+
   return {
-    ...(raw as TraineeWithHistory),
+    ...(raw as unknown as TraineeWithHistory),
     dateOfBirth: raw.dateOfBirth ? new Date(raw.dateOfBirth) : null,
     inscriptions: raw.inscriptions.map((inscription) => ({
       ...inscription,
+      quizScores: scoresBySessionId.get(inscription.trainingSessionId) ?? [],
       trainingSession: {
         ...inscription.trainingSession,
         type: asSessionType(inscription.trainingSession.type),
@@ -147,9 +199,26 @@ export async function updateTrainee(id: string, data: TraineeInput) {
 export async function deleteTrainee(id: string) {
   const user = await requireOrganisme();
   const tenant = await getTenantPrisma();
-  return tenant.trainee.delete({
+  const existing = await tenant.trainee.findFirst({
     where: { id, organismeId: user.organismeId },
+    select: { id: true },
   });
+  if (!existing) {
+    return tenant.trainee.delete({
+      where: { id, organismeId: user.organismeId },
+    });
+  }
+  // RGPD : anonymisation des pseudos + suppression atomiques
+  const [, deleted] = await prisma.$transaction([
+    prisma.quizParticipant.updateMany({
+      where: { traineeId: id },
+      data: { nickname: `Stagiaire #${id.slice(-6)}` },
+    }),
+    prisma.trainee.delete({
+      where: { id, organismeId: user.organismeId },
+    }),
+  ]);
+  return deleted;
 }
 
 export async function importAndEnrollTrainees(

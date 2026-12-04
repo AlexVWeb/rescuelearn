@@ -8,7 +8,13 @@ import {
   SLOT_TIMEZONE,
 } from "@/lib/slot-window";
 import { getEvaluationContexts } from "@/lib/evaluation/service";
+import { isModuleActive } from "@/lib/organisme-modules/service";
 import { getAttestationState } from "@/lib/trainee-attestation";
+import type {
+  ActivePortalQuizView,
+  PortalQuizHistoryItem,
+  QuizSessionPurposeValue,
+} from "@/lib/training/quiz-schemas";
 import { checkInscriptionAccess } from "@/lib/trainee-access";
 import {
   isBeforeSession,
@@ -29,9 +35,12 @@ import { AttestationCard } from "./components/attestation-card";
 import { Attendance } from "./components/attendance";
 import { ContactCard } from "./components/contact-card";
 import { EvaluationsCard } from "./components/evaluations-card";
+import { LiveQuizCard } from "./components/live-quiz-card";
+import { LiveQuizListener } from "./components/live-quiz-listener";
 import { NextActionCard } from "./components/next-action-card";
 import { PracticalInfo } from "./components/practical-info";
 import { PrereadList } from "./components/preread-list";
+import { QuizHistoryCard } from "./components/quiz-history-card";
 import { Resources } from "./components/resources";
 import { SessionHeading } from "./components/session-heading";
 import { SlotRefresh } from "./components/slot-refresh";
@@ -78,6 +87,8 @@ export default async function EspaceSessionPage({
     evaluationContexts,
     welcome,
     formateurs,
+    quizModuleActive,
+    sessionQuizzes,
   ] = await Promise.all([
     prisma.slot.findMany({
       where: { trainingSessionId: session.id },
@@ -117,6 +128,30 @@ export default async function EspaceSessionPage({
       where: { trainingSessionId: session.id },
       orderBy: { createdAt: "asc" },
       include: { user: { select: { firstName: true, lastName: true } } },
+    }),
+    isModuleActive(session.organismeId, "quiz"),
+    prisma.quizSession.findMany({
+      where: {
+        trainingSessionId: session.id,
+        OR: [
+          { groupId: null },
+          ...(inscription.groupId ? [{ groupId: inscription.groupId }] : []),
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        quiz: {
+          select: {
+            title: true,
+            passingScore: true,
+            _count: { select: { questions: true } },
+          },
+        },
+        participants: {
+          where: { traineeId: inscription.traineeId },
+          include: { answers: { select: { isCorrect: true } } },
+        },
+      },
     }),
   ]);
 
@@ -186,6 +221,50 @@ export default async function EspaceSessionPage({
     endDate: session.endDate ?? session.startDate,
     now,
   });
+  const isSessionClosed =
+    session.status === "terminée" || session.status === "annulée";
+  const activeQuizRow =
+    quizModuleActive && !isSessionClosed
+      ? sessionQuizzes.find(
+          (qs) => qs.status === "LOBBY" || qs.status === "IN_PROGRESS"
+        )
+      : undefined;
+  const activeQuiz: ActivePortalQuizView | null = activeQuizRow
+    ? {
+        id: activeQuizRow.id,
+        quizTitle: activeQuizRow.quiz.title,
+        label: activeQuizRow.label,
+        purpose:
+          (activeQuizRow.purpose as QuizSessionPurposeValue | null) ?? null,
+        status: activeQuizRow.status as "LOBBY" | "IN_PROGRESS",
+        alreadyJoined: activeQuizRow.participants.length > 0,
+        questionCount: activeQuizRow.quiz._count.questions,
+      }
+    : null;
+
+  const quizHistory: PortalQuizHistoryItem[] = quizModuleActive
+    ? sessionQuizzes
+        .filter((qs) => qs.status === "FINISHED" && qs.participants.length > 0)
+        .map((qs) => {
+          const p = qs.participants[0];
+          const total = qs.quiz._count.questions;
+          const correct = p.answers.filter((a) => a.isCorrect).length;
+          const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+          return {
+            id: qs.id,
+            quizTitle: qs.quiz.title,
+            label: qs.label,
+            purpose: (qs.purpose as QuizSessionPurposeValue | null) ?? null,
+            finishedAt: (qs.finishedAt ?? qs.updatedAt).toISOString(),
+            correctCount: correct,
+            totalQuestions: total,
+            accuracyPercent: pct,
+            passingScore: qs.quiz.passingScore,
+            passed: pct >= qs.quiz.passingScore,
+          };
+        })
+    : [];
+
   const readiness = inscriptionReadiness(welcome, inscription);
   const action = getNextAction({
     phase,
@@ -194,6 +273,7 @@ export default async function EspaceSessionPage({
     readiness,
     evaluations,
     attestation: attestationState,
+    activeQuiz,
   });
   const status = getSessionStatus({
     phase,
@@ -268,6 +348,16 @@ export default async function EspaceSessionPage({
   const attestationCard = action?.kind !== "attestation" && (
     <AttestationCard inscriptionId={inscription.id} state={attestationState} />
   );
+  const secondaryLiveQuizCard = activeQuiz && action?.kind !== "live-quiz" && (
+    <LiveQuizCard
+      inscriptionId={inscription.id}
+      quiz={activeQuiz}
+      variant="secondary"
+    />
+  );
+  const quizHistoryCard = quizHistory.length > 0 && (
+    <QuizHistoryCard inscriptionId={inscription.id} items={quizHistory} />
+  );
   const contactCard = <ContactCard contact={contact} />;
 
   const layout = {
@@ -275,6 +365,7 @@ export default async function EspaceSessionPage({
       main: (
         <>
           {actionCard}
+          {secondaryLiveQuizCard}
           {welcome.hasTerms && (
             <TermsBlock
               inscriptionId={inscription.id}
@@ -305,11 +396,13 @@ export default async function EspaceSessionPage({
       main: (
         <>
           {actionCard}
+          {secondaryLiveQuizCard}
           <Attendance slots={slotViews} before={false} defaultOpen />
         </>
       ),
       aside: (
         <>
+          {quizHistoryCard}
           {evaluationsCard}
           <Resources
             inscriptionId={inscription.id}
@@ -328,6 +421,7 @@ export default async function EspaceSessionPage({
           {actionCard}
           {evaluationsCard}
           {attestationCard}
+          {quizHistoryCard}
           <Attendance slots={slotViews} before={false} defaultOpen={false} />
         </>
       ),
@@ -348,6 +442,11 @@ export default async function EspaceSessionPage({
     <>
       <EspaceHeader organisme={session.organisme} />
       <SlotRefresh at={nextChange?.toISOString() ?? null} />
+      <LiveQuizListener
+        trainingSessionId={session.id}
+        groupId={inscription.groupId}
+        enabled={quizModuleActive && phase !== "after"}
+      />
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 pt-4 pb-12 sm:space-y-8 sm:px-6 sm:pt-6">
         <SessionHeading

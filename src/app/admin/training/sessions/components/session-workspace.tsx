@@ -20,8 +20,10 @@ import { SupervisionWarningBanner } from "./supervision-warning-banner";
 import { SlotsTab } from "../[id]/components/slots-tab";
 import { InscriptionsTab } from "../[id]/components/inscriptions-tab";
 import { EmargementTab } from "../[id]/components/emargement";
+import { QuizTab } from "../[id]/components/quiz/quiz-tab";
 import { PracticeTab } from "../[id]/components/practice/practice-tab";
 import type { SessionPracticeData } from "@/lib/training/practice-schemas";
+import type { SessionQuizData } from "@/lib/training/quiz-schemas";
 import { GroupsTab } from "../[id]/components/groups";
 import { boardKey } from "../[id]/components/groups/board-utils";
 import { ResultsSection } from "../[id]/components/close/results-section";
@@ -83,6 +85,8 @@ interface SessionWorkspaceProps {
   organisme: DocumentOrganisme;
   documentTemplates?: OrganismeTemplatesClientData;
   practiceData: SessionPracticeData;
+  quizData?: SessionQuizData;
+  canAnimateQuiz?: boolean;
   currentUserId?: string | null;
 }
 
@@ -104,6 +108,8 @@ export function SessionWorkspace({
   organisme,
   documentTemplates,
   practiceData,
+  quizData,
+  canAnimateQuiz = false,
   currentUserId = null,
 }: SessionWorkspaceProps) {
   const pathname = usePathname();
@@ -238,6 +244,10 @@ export function SessionWorkspace({
         : String(groups.length),
     accueil: welcome.kit || welcome.accessInfo ? "✓" : undefined,
     supports: String(session.documents?.length ?? 0),
+    quiz:
+      quizData && quizData.activeSessionIds.length > 0
+        ? "Live"
+        : String(quizData?.sessions.length ?? 0),
     mises_en_situation: String(practiceData.scenarios.length),
   };
 
@@ -306,6 +316,30 @@ export function SessionWorkspace({
         documentTemplates={documentTemplates}
       />
     ),
+    quiz: (
+      <QuizTab
+        sessionId={session.id}
+        sessionType={session.type}
+        sessionStatus={session.status}
+        groups={groups}
+        currentUserId={currentUserId}
+        canAnimate={canAnimateQuiz}
+        initialData={
+          quizData ?? {
+            activeSessionIds: [],
+            sessions: [],
+            byInscription: {},
+            groupStats: {
+              finishedCount: 0,
+              positioningAveragePercent: null,
+              latestRevisionOrEvalAveragePercent: null,
+              averageProgressionDelta: null,
+              weakestTopics: [],
+            },
+          }
+        }
+      />
+    ),
     mises_en_situation: (
       <PracticeTab
         sessionId={session.id}
@@ -331,6 +365,7 @@ export function SessionWorkspace({
         slots={slots}
         inscriptions={inscriptions}
         practiceData={practiceData}
+        quizData={quizData}
       />
     ),
     documents: (
@@ -362,6 +397,7 @@ export function SessionWorkspace({
         organisme={organisme}
         documentTemplates={documentTemplates}
         practiceData={practiceData}
+        quizData={quizData}
       />
     ),
     evaluations: <EvaluationsSection evaluations={evaluations} />,
