@@ -24,6 +24,9 @@ model User {
   attestationSignatures    AttestationSignature[]     @relation("AttestationSigner")
   attestationRevocations   AttestationSignature[]     @relation("AttestationRevoker")
   updatedDocumentTemplates OrganismeDocumentTemplate[] @relation("DocumentTemplateUpdater")
+  createdPracticeScenarios PracticeScenario[]          @relation("PracticeScenarioCreator")
+  practiceEvaluations      PracticeEvaluation[]        @relation("PracticeEvaluator")
+  updatedPracticeFollowUps TraineePracticeFollowUp[]   @relation("PracticeFollowUpUpdater")
   organisme                Organisme?                 @relation(fields: [organismeId], references: [id])
   quizSessions           QuizSession[]
 

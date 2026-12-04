@@ -139,6 +139,7 @@ model TrainingSession {
   // Kit d'accueil : propre au lieu / à la session
   accessInfo               String?
   toBringExtra             String?
+  practiceScenarios        PracticeScenario[]
 
   @@index([responsablePedagogiqueId])
 }
@@ -164,8 +165,9 @@ model TrainingGroup {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
-  formateur         User?           @relation(fields: [formateurId], references: [id], onDelete: SetNull)
+  formateur         User?              @relation(fields: [formateurId], references: [id], onDelete: SetNull)
   inscriptions      Inscription[]
+  practiceScenarios PracticeScenario[]
 
   @@index([trainingSessionId])
   @@index([formateurId])
@@ -259,6 +261,8 @@ model Inscription {
   termsAcceptedUa           String?
   // { [documentId]: ISO date } au premier téléchargement d'une pré-lecture
   prereadOpenedAt           Json?
+  practiceEvaluations       PracticeEvaluation[]
+  practiceFollowUp          TraineePracticeFollowUp?
 
   @@unique([traineeId, trainingSessionId])
   @@index([groupId])
@@ -365,6 +369,85 @@ model EvaluationReminder {
   inscription   Inscription @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
 
   @@unique([inscriptionId, kind])
+}
+
+// Mise en situation (colonne du tableau d'évaluation pratique d'une session)
+model PracticeScenario {
+  id                 String               @id @default(cuid())
+  trainingSessionId  String
+  createdById        String?
+  groupId            String?
+  position           Int                  @default(0)
+  title              String
+  theme              String
+  description        String?              @db.Text
+  // { [sectionId]: string } : attendus pédagogiques par section
+  expectedCriteria   Json?
+  // Techniques PSE1/PSE2 ciblées par ce cas concret
+  targetTechniqueIds String[]             @default([])
+  // "manual" | "library" | "ai"
+  source             String               @default("manual")
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  trainingSession    TrainingSession      @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  createdBy          User?                @relation("PracticeScenarioCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  group              TrainingGroup?       @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  evaluations        PracticeEvaluation[]
+
+  @@index([trainingSessionId, position])
+  @@index([createdById])
+  @@index([groupId])
+}
+
+// Évaluation d'un stagiaire sur une mise en situation donnée
+model PracticeEvaluation {
+  id                    String           @id @default(cuid())
+  scenarioId            String
+  inscriptionId         String
+  evaluatorId           String?
+  // "sauveteur" | "chef_equipe" | "equipier" | "victime"
+  role                  String?
+  // "brouillon" | "valide" | "a_revoir"
+  status                String           @default("brouillon")
+  // { [sectionId]: { passed: boolean | null, subItems?: Record<string, boolean>, comment: string } }
+  sectionResults        Json             @default("{}")
+  // Techniques PSE1/PSE2 validées durant ce cas concret
+  validatedTechniqueIds String[]         @default([])
+  globalObservation     String?          @db.Text
+  evaluatedAt           DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  scenario              PracticeScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  inscription           Inscription      @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
+  evaluator             User?            @relation("PracticeEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
+
+  @@unique([scenarioId, inscriptionId])
+  @@index([inscriptionId])
+  @@index([evaluatorId])
+}
+
+// Suivi individuel consolidé pour la FISE (PSC & PSE1/PSE2)
+model TraineePracticeFollowUp {
+  id                     String      @id @default(cuid())
+  inscriptionId          String      @unique
+  // PSC (null = déduit automatiquement de l'émargement / évaluations)
+  attendedAllPhases      Boolean?
+  performedAllWorkshops  Boolean?
+  participatedInScenario Boolean?
+  primaryScenarioTheme   String?
+  certificateDelivered   Boolean?
+  // PSE1 / PSE2 : techniques validées en ateliers d'apprentissage hors cas concret
+  workshopTechniqueIds   String[]    @default([])
+  allTechniquesValidated Boolean?
+  // Observations générales imprimées sur la FISE
+  fiseObservations       String?     @db.Text
+  updatedById            String?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+  inscription            Inscription @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
+  updatedBy              User?       @relation("PracticeFollowUpUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
 }
 
 model OrganismeDocumentTemplate {
