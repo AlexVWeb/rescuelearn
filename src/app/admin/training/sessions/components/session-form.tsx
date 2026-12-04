@@ -1,11 +1,12 @@
 "use client";
 
 import dayjs from "dayjs";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { TriangleAlert } from "lucide-react";
 import { logger } from "@/lib/logger";
 
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,13 @@ import {
   type SessionFormateurUser,
 } from "../../types";
 import { formatFormateurName } from "../../lib/formateurs";
+import {
+  formatSupervisionSummary,
+  isPseType,
+  PSE_MAX_TRAINEES,
+  PSE_MIN_TRAINEES,
+  PSE_REGULATION_SOURCE,
+} from "../../lib/group-rules";
 import { formatSessionFormData, NO_RESPONSABLE } from "./session-form.utils";
 
 const sessionSchema = z.object({
@@ -100,6 +108,42 @@ export function SessionForm({
         sessionItem?.responsablePedagogiqueId ?? NO_RESPONSABLE,
     },
   });
+
+  const watchedType = useWatch({ control: form.control, name: "type" });
+  const watchedIsFC = useWatch({ control: form.control, name: "isFC" });
+  const watchedMaxTrainees = useWatch({
+    control: form.control,
+    name: "maxTrainees",
+  });
+  const watchedResponsable = useWatch({
+    control: form.control,
+    name: "responsablePedagogiqueId",
+  });
+
+  const pseCapacityAlerts: string[] = [];
+  if (isPseType(watchedType) && Number(watchedMaxTrainees) > 0) {
+    const cap = Number(watchedMaxTrainees);
+    if (cap < PSE_MIN_TRAINEES) {
+      pseCapacityAlerts.push(
+        `Effectif minimum réglementaire en ${watchedType} : ${PSE_MIN_TRAINEES} apprenants.`
+      );
+    }
+    if (cap > PSE_MAX_TRAINEES) {
+      pseCapacityAlerts.push(
+        `Effectif maximum réglementaire en ${watchedType} : ${PSE_MAX_TRAINEES} apprenants par session.`
+      );
+    }
+    if (!watchedResponsable || watchedResponsable === NO_RESPONSABLE) {
+      pseCapacityAlerts.push(
+        `Un responsable pédagogique est obligatoire en ${watchedType}.`
+      );
+    }
+  }
+  const supervisionHint = formatSupervisionSummary(
+    watchedType,
+    Number(watchedMaxTrainees) || 0,
+    watchedIsFC
+  );
 
   async function onSubmit(data: SessionFormValues) {
     try {
@@ -229,6 +273,37 @@ export function SessionForm({
             </FormItem>
           )}
         />
+
+        {supervisionHint && (
+          <div
+            role={pseCapacityAlerts.length > 0 ? "alert" : "note"}
+            className={
+              pseCapacityAlerts.length > 0
+                ? "space-y-1 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-200"
+                : "bg-muted/40 text-muted-foreground space-y-1 rounded-md border p-3 text-xs"
+            }
+          >
+            <p className="flex items-center gap-1.5 font-medium">
+              {pseCapacityAlerts.length > 0 && (
+                <TriangleAlert
+                  className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                  aria-hidden
+                />
+              )}
+              <span>
+                Encadrement requis : {supervisionHint}
+                {isPseType(watchedType) ? ` (${PSE_REGULATION_SOURCE})` : ""}.
+              </span>
+            </p>
+            {pseCapacityAlerts.length > 0 && (
+              <ul className="list-disc space-y-0.5 pl-5">
+                {pseCapacityAlerts.map((msg) => (
+                  <li key={msg}>{msg}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         <FormField
           control={form.control}
