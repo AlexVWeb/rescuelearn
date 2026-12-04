@@ -10,6 +10,21 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "edition-en-ligne-creneaux-planifies",
+    title: "Édition en Ligne des Créneaux Planifiés",
+    description:
+      "Le programme d'une session se corrige désormais directement en un clic sans avoir à supprimer puis recréer un créneau, tout en conservant les émargements existants.",
+    date: "2026-12-04",
+    status: "completed",
+    category: "improvement",
+    details: [
+      "Édition directe sur chaque créneau (libellé, date, heure de début et heure de fin) via le bouton « Modifier » ou un double-clic, avec raccourcis clavier Entrée et Échap.",
+      "Conservation automatique des émargements déjà enregistrés lors d'une modification, et confirmation renforcée avant toute suppression d'un créneau émargé.",
+      "Regroupement chronologique par journée avec affichage de la durée de chaque créneau, du cumul par jour et du volume horaire total de la session.",
+      "Contrôle en temps réel des horaires incohérents, des chevauchements sur une même journée et des dates hors période de session.",
+    ],
+  },
+  {
     id: "controle-ratios-encadrement-pse-2024",
     title: "Contrôle des Ratios d'Encadrement PSE & PSC",
     description:

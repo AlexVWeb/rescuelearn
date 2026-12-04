@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireOrganisme } from "@/lib/context";
 import { EMARGEMENT_STATUS, SESSION_STATUS } from "../types";
+import { parseSlotInput, type SlotInput } from "../lib/slot-schema";
 
 function isSessionClosed(status: string) {
   return (
@@ -10,10 +11,7 @@ function isSessionClosed(status: string) {
   );
 }
 
-export async function createSlot(
-  sessionId: string,
-  data: { label: string; date: Date; startTime: string; endTime: string }
-) {
+export async function createSlot(sessionId: string, data: SlotInput) {
   const user = await requireOrganisme();
 
   const session = await prisma.trainingSession.findFirst({
@@ -25,8 +23,33 @@ export async function createSlot(
     throw new Error("Impossible de modifier une session clôturée");
   }
 
+  const validated = parseSlotInput(data);
+
   return prisma.slot.create({
-    data: { ...data, trainingSessionId: sessionId },
+    data: { ...validated, trainingSessionId: sessionId },
+  });
+}
+
+export async function updateSlot(id: string, data: SlotInput) {
+  const user = await requireOrganisme();
+
+  const slot = await prisma.slot.findUnique({
+    where: { id },
+    include: { trainingSession: true },
+  });
+  if (!slot || slot.trainingSession.organismeId !== user.organismeId) {
+    throw new Error("Créneau introuvable ou non autorisé");
+  }
+
+  if (isSessionClosed(slot.trainingSession.status)) {
+    throw new Error("Impossible de modifier une session clôturée");
+  }
+
+  const validated = parseSlotInput(data);
+
+  return prisma.slot.update({
+    where: { id },
+    data: validated,
   });
 }
 

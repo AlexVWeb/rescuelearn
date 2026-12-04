@@ -35,6 +35,7 @@ import {
 } from "../[id]/components/welcome/welcome-section";
 import { EvaluationsSection } from "../[id]/components/close/evaluations-section";
 import {
+  EMARGEMENT_STATUS,
   Inscription,
   SessionDocument,
   SessionFormateurUser,
@@ -240,6 +241,16 @@ export function SessionWorkspace({
     mises_en_situation: String(practiceData.scenarios.length),
   };
 
+  const recordedEmargementsBySlot: Record<string, number> = {};
+  for (const inscription of inscriptions) {
+    for (const emargement of inscription.emargements ?? []) {
+      if (emargement.status !== EMARGEMENT_STATUS.EN_ATTENTE) {
+        recordedEmargementsBySlot[emargement.slotId] =
+          (recordedEmargementsBySlot[emargement.slotId] ?? 0) + 1;
+      }
+    }
+  }
+
   const sectionContent: Record<SessionSection, ReactNode> = {
     programme: (
       <SlotsTab
@@ -248,6 +259,7 @@ export function SessionWorkspace({
         sessionStartDate={session.startDate}
         sessionEndDate={session.endDate}
         sessionStatus={session.status}
+        recordedEmargementsBySlot={recordedEmargementsBySlot}
       />
     ),
     stagiaires: (

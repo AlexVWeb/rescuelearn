@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { createSlot, deleteSlot, resetSlots } from "./slots";
+import { createSlot, updateSlot, deleteSlot, resetSlots } from "./slots";
 import { requireOrganisme } from "@/lib/context";
 
 // --- Mocks ---
@@ -10,6 +10,7 @@ const mockPrisma = vi.hoisted(() => ({
   },
   slot: {
     create: vi.fn(),
+    update: vi.fn(),
     findUnique: vi.fn(),
     delete: vi.fn(),
     deleteMany: vi.fn(),
@@ -87,6 +88,124 @@ describe("Slot Actions", () => {
       await expect(
         createSlot("s1", {} as unknown as Parameters<typeof createSlot>[1])
       ).rejects.toThrow("Session introuvable");
+    });
+
+    it("throws error if endTime is not after startTime", async () => {
+      mockPrisma.trainingSession.findFirst.mockResolvedValue({
+        id: "s1",
+        organismeId: "org-1",
+        status: "planifiée",
+      });
+
+      await expect(
+        createSlot("s1", {
+          label: "Day 1",
+          date: new Date("2026-05-12T12:00:00.000Z"),
+          startTime: "14:00",
+          endTime: "12:00",
+        })
+      ).rejects.toThrow(
+        "L'heure de fin doit être postérieure à l'heure de début"
+      );
+      expect(mockPrisma.slot.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("updateSlot", () => {
+    const validUpdate = {
+      label: "  Jour 1 - Matin (corrigé)  ",
+      date: new Date("2026-05-12T12:00:00.000Z"),
+      startTime: "08:30",
+      endTime: "12:00",
+    };
+
+    it("successfully updates a slot with trimmed label", async () => {
+      mockPrisma.slot.findUnique.mockResolvedValue({
+        id: "slot-1",
+        trainingSession: { organismeId: "org-1", status: "planifiée" },
+      });
+      mockPrisma.slot.update.mockResolvedValue({
+        id: "slot-1",
+        ...validUpdate,
+        label: "Jour 1 - Matin (corrigé)",
+      });
+
+      const result = await updateSlot("slot-1", validUpdate);
+
+      expect(result.id).toBe("slot-1");
+      expect(mockPrisma.slot.update).toHaveBeenCalledWith({
+        where: { id: "slot-1" },
+        data: {
+          label: "Jour 1 - Matin (corrigé)",
+          date: validUpdate.date,
+          startTime: "08:30",
+          endTime: "12:00",
+        },
+      });
+    });
+
+    it("throws error if slot does not exist", async () => {
+      mockPrisma.slot.findUnique.mockResolvedValue(null);
+
+      await expect(updateSlot("missing", validUpdate)).rejects.toThrow(
+        "Créneau introuvable ou non autorisé"
+      );
+      expect(mockPrisma.slot.update).not.toHaveBeenCalled();
+    });
+
+    it("throws error if slot belongs to another organisme", async () => {
+      mockPrisma.slot.findUnique.mockResolvedValue({
+        id: "slot-1",
+        trainingSession: { organismeId: "org-other", status: "planifiée" },
+      });
+
+      await expect(updateSlot("slot-1", validUpdate)).rejects.toThrow(
+        "Créneau introuvable ou non autorisé"
+      );
+      expect(mockPrisma.slot.update).not.toHaveBeenCalled();
+    });
+
+    it("throws error if session is closed or cancelled", async () => {
+      mockPrisma.slot.findUnique.mockResolvedValue({
+        id: "slot-1",
+        trainingSession: { organismeId: "org-1", status: "terminée" },
+      });
+
+      await expect(updateSlot("slot-1", validUpdate)).rejects.toThrow(
+        "Impossible de modifier une session clôturée"
+      );
+
+      mockPrisma.slot.findUnique.mockResolvedValue({
+        id: "slot-1",
+        trainingSession: { organismeId: "org-1", status: "annulée" },
+      });
+
+      await expect(updateSlot("slot-1", validUpdate)).rejects.toThrow(
+        "Impossible de modifier une session clôturée"
+      );
+      expect(mockPrisma.slot.update).not.toHaveBeenCalled();
+    });
+
+    it("throws error on invalid label or time range", async () => {
+      mockPrisma.slot.findUnique.mockResolvedValue({
+        id: "slot-1",
+        trainingSession: { organismeId: "org-1", status: "en_cours" },
+      });
+
+      await expect(
+        updateSlot("slot-1", { ...validUpdate, label: "   " })
+      ).rejects.toThrow("Le libellé du créneau est obligatoire");
+
+      await expect(
+        updateSlot("slot-1", {
+          ...validUpdate,
+          startTime: "15:00",
+          endTime: "14:00",
+        })
+      ).rejects.toThrow(
+        "L'heure de fin doit être postérieure à l'heure de début"
+      );
+      expect(mockPrisma.slot.update).not.toHaveBeenCalled();
     });
   });
 
