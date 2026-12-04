@@ -12,7 +12,7 @@ import {
 import { logger } from "@/lib/logger";
 import {
   formatPageNumberText,
-  resolvePdfFont,
+  resolvePdfFontStack,
   resolveSafePdfImageSrc,
   sortBlocksByZIndex,
 } from "./pdf-styles";
@@ -156,7 +156,7 @@ function renderBlock(
         >
           <Text
             style={{
-              fontFamily: resolvePdfFont(
+              fontFamily: resolvePdfFontStack(
                 theme.fontFamily,
                 block.fontWeight,
                 block.italic
@@ -217,7 +217,7 @@ function renderBlock(
 
     case "page-number": {
       const pageNumStyle = {
-        fontFamily: resolvePdfFont(theme.fontFamily),
+        fontFamily: resolvePdfFontStack(theme.fontFamily),
         fontSize: block.fontSize,
         textAlign: block.align,
         color: block.color ?? theme.secondaryColor,
@@ -273,7 +273,7 @@ function renderBlock(
         >
           <Text
             style={{
-              fontFamily: resolvePdfFont(theme.fontFamily, "bold"),
+              fontFamily: resolvePdfFontStack(theme.fontFamily, "bold"),
               fontSize: block.fontSize,
               color: textColor,
               textAlign: "center",
@@ -300,7 +300,7 @@ function renderBlock(
                 {(resolvedSig.signerName || resolvedSig.signedAtLabel) && (
                   <Text
                     style={{
-                      fontFamily: resolvePdfFont(theme.fontFamily),
+                      fontFamily: resolvePdfFontStack(theme.fontFamily),
                       fontSize: metaFontSize,
                       color: theme.secondaryColor,
                       textAlign: "center",
@@ -314,7 +314,7 @@ function renderBlock(
                 {resolvedSig.reference && (
                   <Text
                     style={{
-                      fontFamily: resolvePdfFont(theme.fontFamily),
+                      fontFamily: resolvePdfFontStack(theme.fontFamily),
                       fontSize: metaFontSize,
                       color: theme.secondaryColor,
                       textAlign: "center",

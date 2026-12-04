@@ -7,7 +7,7 @@ import {
   type ResolvedChromeConfig,
   type TemplateVariableValues,
 } from "@/lib/document-builder";
-import { computeChromePagePadding, resolvePdfFont } from "./pdf-styles";
+import { computeChromePagePadding, resolvePdfFontStack } from "./pdf-styles";
 import {
   ZonePdfRenderer,
   buildZonePdfTree,
@@ -109,7 +109,7 @@ export const SharedChromePage: React.FC<SharedChromePageProps> = ({
         paddingTop: padding.paddingTop,
         paddingBottom: padding.paddingBottom,
         paddingHorizontal: padding.paddingHorizontal,
-        fontFamily: resolvePdfFont(templateConfig.theme.fontFamily),
+        fontFamily: resolvePdfFontStack(templateConfig.theme.fontFamily),
         color: templateConfig.theme.textColor,
       }}
     >

@@ -51,6 +51,9 @@ describe("FullPagePdfRenderer", () => {
     expect(text).toContain("Centre Secours Lyon");
     expect(text).toContain("Marie Dupont");
     expect(text).toContain("sig-xyz");
+    expect(text).toContain("☐ Action de préformation");
+    expect(text).toContain("☑ Action d'acquisition");
+    expect(text).toContain("☐ Action de prévention.");
   });
 
   it("supporte l'orientation paysage", async () => {
@@ -93,5 +96,7 @@ describe("FullPagePdfRenderer", () => {
     });
     expect(text).toContain("ATTESTATION DE FIN DE FORMATION");
     expect(text).toContain("Chloé Lefèvre");
+    expect(text).toContain("☐ Action de préformation");
+    expect(text).toContain("☑ Action d'acquisition");
   });
 });
