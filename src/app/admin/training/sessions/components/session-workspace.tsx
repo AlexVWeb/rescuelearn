@@ -16,9 +16,12 @@ import { cn } from "@/lib/utils";
 import { useMounted } from "@/hooks/use-mounted";
 import { SessionHeader } from "./session-header";
 import { SessionForm } from "./session-form";
+import { SupervisionWarningBanner } from "./supervision-warning-banner";
 import { SlotsTab } from "../[id]/components/slots-tab";
 import { InscriptionsTab } from "../[id]/components/inscriptions-tab";
 import { EmargementTab } from "../[id]/components/emargement";
+import { PracticeTab } from "../[id]/components/practice/practice-tab";
+import type { SessionPracticeData } from "@/lib/training/practice-schemas";
 import { GroupsTab } from "../[id]/components/groups";
 import { boardKey } from "../[id]/components/groups/board-utils";
 import { ResultsSection } from "../[id]/components/close/results-section";
@@ -47,6 +50,7 @@ import type {
 } from "@/app/admin/training/actions";
 import {
   checkGroups,
+  checkSupervisionRatio,
   isCountedInscription,
 } from "@/app/admin/training/lib/group-rules";
 import {
@@ -77,6 +81,8 @@ interface SessionWorkspaceProps {
   organismeLogoBase64?: string | null;
   organisme: DocumentOrganisme;
   documentTemplates?: OrganismeTemplatesClientData;
+  practiceData: SessionPracticeData;
+  currentUserId?: string | null;
 }
 
 // Fondu court à l'affichage d'un panneau, désactivé si mouvement réduit
@@ -96,6 +102,8 @@ export function SessionWorkspace({
   organismeLogoBase64,
   organisme,
   documentTemplates,
+  practiceData,
+  currentUserId = null,
 }: SessionWorkspaceProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -148,10 +156,12 @@ export function SessionWorkspace({
 
   // Mêmes règles que le tableau des groupes, pour l'alerte de la phase Préparer
   const assignedIds = new Set(assignedFormateurs.map((f) => f.id));
+  const assignedIdsList = [...assignedIds];
   const groupIds = new Set(groups.map((g) => g.id));
   const counted = inscriptions.filter((i) => isCountedInscription(i.status));
   const groupWarnings = checkGroups({
     type: session.type,
+    isFC: session.isFC,
     groups: groups.map((g) => ({
       id: g.id,
       name: g.name,
@@ -160,10 +170,24 @@ export function SessionWorkspace({
       traineeCount: counted.filter((i) => i.groupId === g.id).length,
     })),
     formateurCount: assignedFormateurs.length,
+    formateurIds: assignedIdsList,
+    responsablePedagogiqueId: session.responsablePedagogiqueId ?? null,
     unassignedCount: counted.filter(
       (i) => !i.groupId || !groupIds.has(i.groupId)
     ).length,
   });
+  const supervisionWarnings =
+    session.status === "annulée"
+      ? []
+      : checkSupervisionRatio({
+          type: session.type,
+          isFC: session.isFC,
+          traineeCount: counted.length,
+          formateurIds: assignedIdsList,
+          responsablePedagogiqueId: session.responsablePedagogiqueId ?? null,
+        });
+  const isClosed =
+    session.status === "terminée" || session.status === "annulée";
 
   const progress = computeProgress({
     slots,
@@ -213,6 +237,7 @@ export function SessionWorkspace({
         : String(groups.length),
     accueil: welcome.kit || welcome.accessInfo ? "✓" : undefined,
     supports: String(session.documents?.length ?? 0),
+    mises_en_situation: String(practiceData.scenarios.length),
   };
 
   const sectionContent: Record<SessionSection, ReactNode> = {
@@ -243,7 +268,9 @@ export function SessionWorkspace({
           .join(",")}`}
         sessionId={session.id}
         sessionType={session.type}
+        isFC={session.isFC}
         sessionStatus={session.status}
+        responsablePedagogiqueId={session.responsablePedagogiqueId ?? null}
         groups={groups}
         inscriptions={inscriptions}
         formateurs={assignedFormateurs}
@@ -267,12 +294,31 @@ export function SessionWorkspace({
         documentTemplates={documentTemplates}
       />
     ),
+    mises_en_situation: (
+      <PracticeTab
+        sessionId={session.id}
+        sessionType={session.type}
+        sessionStatus={session.status}
+        slots={slots}
+        groups={groups}
+        inscriptions={inscriptions}
+        formateurs={
+          assignedFormateurs.length > 0
+            ? assignedFormateurs
+            : assignableFormateurs
+        }
+        currentUserId={currentUserId}
+        initialData={practiceData}
+      />
+    ),
     resultats: (
       <ResultsSection
         sessionId={session.id}
+        sessionType={session.type}
         sessionStatus={session.status}
         slots={slots}
         inscriptions={inscriptions}
+        practiceData={practiceData}
       />
     ),
     documents: (
@@ -303,6 +349,7 @@ export function SessionWorkspace({
         organismeLogoBase64={organismeLogoBase64}
         organisme={organisme}
         documentTemplates={documentTemplates}
+        practiceData={practiceData}
       />
     ),
     evaluations: <EvaluationsSection evaluations={evaluations} />,
@@ -323,6 +370,15 @@ export function SessionWorkspace({
         assignedFormateurs={assignedFormateurs}
         assignableFormateurs={assignableFormateurs}
         onEdit={() => setEditOpen(true)}
+      />
+
+      <SupervisionWarningBanner
+        sessionType={session.type}
+        isFC={session.isFC}
+        traineeCount={counted.length}
+        warnings={supervisionWarnings}
+        isClosed={isClosed}
+        onEditSession={() => setEditOpen(true)}
       />
 
       <Tabs

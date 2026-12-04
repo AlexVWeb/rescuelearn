@@ -33,6 +33,7 @@ import { downloadPvPDF } from "@/lib/documents/croix-blanche/pdf-pv";
 import { generateEmargementPDF } from "../../../../lib/pdf-emargement";
 import type { Inscription, Slot } from "../../../../types";
 import type { AttestationSigning } from "@/app/admin/training/actions";
+import type { SessionPracticeData } from "@/lib/training/practice-schemas";
 import { AttestationsPublication } from "./attestations-publication";
 import {
   availableDocuments,
@@ -70,6 +71,7 @@ interface DocumentsSectionProps {
   organismeLogoBase64?: string | null;
   organisme: DocumentOrganisme;
   documentTemplates?: OrganismeTemplatesClientData;
+  practiceData?: SessionPracticeData;
 }
 
 export function DocumentsSection({
@@ -82,6 +84,7 @@ export function DocumentsSection({
   organismeLogoBase64,
   organisme,
   documentTemplates,
+  practiceData,
 }: DocumentsSectionProps) {
   // PDF en cours de génération : clé du document ou id d'une inscription
   const [generating, setGenerating] = useState<string | null>(null);
@@ -223,6 +226,7 @@ export function DocumentsSection({
           responsablePedagogique,
           organismeLogoBase64,
           headerLines,
+          practiceData,
           templateConfig: fiseTemplateConfig,
           grilleTemplateConfig,
           templateAssets,
@@ -275,6 +279,7 @@ export function DocumentsSection({
                 formateur,
                 organismeLogoBase64,
                 {
+                  practiceData,
                   templateConfig: ficheFormativeTemplateConfig,
                   templateAssets,
                   templateVariables: sessionTemplateVariables,
@@ -412,6 +417,7 @@ export function DocumentsSection({
                               responsablePedagogique,
                               organismeLogoBase64,
                               headerLines,
+                              practiceData,
                               templateConfig: fiseTemplateConfig,
                               grilleTemplateConfig,
                               templateAssets,
@@ -441,6 +447,7 @@ export function DocumentsSection({
                                 formateur,
                                 organismeLogoBase64,
                                 {
+                                  practiceData,
                                   templateConfig: ficheFormativeTemplateConfig,
                                   templateAssets,
                                   templateVariables: sessionTemplateVariables,

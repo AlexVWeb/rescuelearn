@@ -9,7 +9,11 @@ import {
   getSessionEvaluations,
   getSessionWelcome,
   getSessionReadiness,
+  getSessionPracticeData,
 } from "../../actions";
+import { getUserContext } from "@/lib/context";
+import { logger } from "@/lib/logger";
+import type { SessionPracticeData } from "@/lib/training/practice-schemas";
 import { toPdfFormateur } from "../../lib/formateurs";
 import { getLogoAsBase64 } from "@/lib/organisme-logo";
 import { isModuleActive } from "@/lib/organisme-modules/service";
@@ -44,6 +48,8 @@ export default async function SessionDetailsPage({
   let evaluations;
   let welcome;
   let readiness;
+  let practiceData: SessionPracticeData;
+  let currentUserId: string | null = null;
   let evaluationActive = false;
   let organismeLogoBase64: string | null = null;
   let documentOrganisme: DocumentOrganisme | null = null;
@@ -58,6 +64,7 @@ export default async function SessionDetailsPage({
       evaluations,
       welcome,
       readiness,
+      practiceData,
     ] = await Promise.all([
       getSessionDetails(id),
       getAllTrainees(),
@@ -67,7 +74,10 @@ export default async function SessionDetailsPage({
       getSessionEvaluations(id),
       getSessionWelcome(id),
       getSessionReadiness(id),
+      getSessionPracticeData(id),
     ]);
+    const currentUser = await getUserContext();
+    currentUserId = currentUser.id;
     formateur = toPdfFormateur(
       session.formateurs.map((f) => f.user),
       formateur
@@ -99,7 +109,8 @@ export default async function SessionDetailsPage({
     if (organisme?.logo) {
       organismeLogoBase64 = await getLogoAsBase64(organisme.logo);
     }
-  } catch {
+  } catch (error) {
+    logger.error("Erreur lors du chargement de la session de formation", error);
     return notFound();
   }
   if (!documentOrganisme) return notFound();
@@ -125,6 +136,8 @@ export default async function SessionDetailsPage({
         organismeLogoBase64={organismeLogoBase64}
         organisme={documentOrganisme}
         documentTemplates={documentTemplates}
+        practiceData={practiceData}
+        currentUserId={currentUserId}
       />
     </Suspense>
   );

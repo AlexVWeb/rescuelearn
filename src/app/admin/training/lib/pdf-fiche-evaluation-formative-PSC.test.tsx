@@ -133,4 +133,70 @@ describe("pdf-fiche-evaluation-formative-PSC", () => {
 
     expect(buf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
   });
+
+  it("pré-remplit le thème, le formateur évaluateur, les croix Oui/Non et les observations par section", async () => {
+    const { extractText } = await import("unpdf");
+    const buf = await renderFicheEvaluationPDFBuffer({
+      session: SAMPLE_SESSION,
+      inscriptions: sampleInscriptions().slice(0, 1),
+      formateur: SAMPLE_FORMATEUR,
+      practiceData: {
+        scenarios: [
+          {
+            id: "sc-1",
+            trainingSessionId: "s-1",
+            createdById: "u-1",
+            createdByName: "Sophie Laurent",
+            groupId: null,
+            position: 0,
+            title: "Coupure cuisine",
+            theme: "Hémorragie externe — accident domestique",
+            description: null,
+            expectedCriteria: null,
+            targetTechniqueIds: [],
+            source: "manual",
+            createdAt: "2026-12-03T10:00:00Z",
+            updatedAt: "2026-12-03T10:00:00Z",
+          },
+        ],
+        evaluations: [
+          {
+            id: "ev-1",
+            scenarioId: "sc-1",
+            inscriptionId: "ins-1",
+            evaluatorId: "u-1",
+            evaluatorName: "Sophie Laurent",
+            role: "sauveteur",
+            status: "valide",
+            sectionResults: {
+              presence: { passed: true, comment: "Présente toute la journée" },
+              protection: {
+                passed: true,
+                comment: "Couteau écarté rapidement",
+              },
+              secourir: {
+                passed: true,
+                comment: "Compression manuelle efficace",
+              },
+              alerter: { passed: false, comment: "Oubli de préciser l'étage" },
+            },
+            validatedTechniqueIds: [],
+            globalObservation: "Très bonne attitude rassurante",
+            evaluatedAt: "2026-12-03T11:00:00Z",
+            updatedAt: "2026-12-03T11:00:00Z",
+          },
+        ],
+        followUps: [],
+      },
+    });
+
+    const { text } = await extractText(new Uint8Array(buf), {
+      mergePages: true,
+    });
+    expect(text).toContain("Hémorragie externe — accident domestique");
+    expect(text).toContain("Sophie Laurent");
+    expect(text).toContain("Couteau écarté rapidement");
+    expect(text).toContain("Oubli de préciser l'étage");
+    expect(text).toContain("Très bonne attitude rassurante");
+  });
 });

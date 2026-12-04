@@ -38,22 +38,32 @@ import {
   suggestOutcome,
 } from "../../../../lib/session-progress";
 import { OUTCOME_LABELS } from "../inscription-status-badge";
+import { isPseSessionType } from "@/lib/training/practice-grids";
+import {
+  resolvePscFiseData,
+  resolvePseFiseData,
+  type SessionPracticeData,
+} from "@/lib/training/practice-schemas";
 
 type AttestationResult =
   (typeof ATTESTATION_RESULT)[keyof typeof ATTESTATION_RESULT];
 
 interface ResultsSectionProps {
   sessionId: string;
+  sessionType?: string;
   sessionStatus: string;
   slots: Slot[];
   inscriptions: Inscription[];
+  practiceData?: SessionPracticeData;
 }
 
 export function ResultsSection({
   sessionId,
+  sessionType,
   sessionStatus,
   slots,
   inscriptions,
+  practiceData,
 }: ResultsSectionProps) {
   const router = useRouter();
   const [, startRefresh] = useTransition();
@@ -67,14 +77,55 @@ export function ResultsSection({
   );
 
   const isClosed = sessionStatus === "terminée" || sessionStatus === "annulée";
+  const isPse = sessionType ? isPseSessionType(sessionType) : false;
+  const scenariosById = new Map(
+    (practiceData?.scenarios ?? []).map((s) => [s.id, s])
+  );
+  const followUpsByIns = new Map(
+    (practiceData?.followUps ?? []).map((f) => [f.inscriptionId, f])
+  );
+  const slotIds = slots.map((s) => s.id);
 
-  const rows = inscriptions.map((i) => ({
-    ...i,
-    status: pendingStatus[i.id] ?? i.status,
-    attestationResult: pendingResults[i.id] ?? i.attestationResult,
-    suggestion: suggestOutcome(i, slots),
-    validated: countValidatedEmargements(i, slots),
-  }));
+  const rows = inscriptions.map((i) => {
+    const evals = (practiceData?.evaluations ?? []).filter(
+      (ev) => ev.inscriptionId === i.id
+    );
+    const followUp = followUpsByIns.get(i.id) ?? null;
+    let practiceBadge: string | null = null;
+    if (practiceData && (evals.length > 0 || followUp)) {
+      if (isPse && sessionType && isPseSessionType(sessionType)) {
+        const pse = resolvePseFiseData({
+          level: sessionType,
+          evaluations: evals,
+          followUp,
+        });
+        practiceBadge = `Techniques ${pse.validatedCount}/${pse.totalCount}`;
+      } else {
+        const psc = resolvePscFiseData({
+          emargements: i.emargements,
+          slotIds,
+          attestationResult: i.attestationResult,
+          evaluations: evals,
+          scenariosById,
+          followUp,
+        });
+        const okCount = [
+          psc.attendedAllPhases === true,
+          psc.performedAllWorkshops === true,
+          psc.participatedInScenario === true,
+        ].filter(Boolean).length;
+        practiceBadge = `Suivi FISE ${okCount}/3`;
+      }
+    }
+    return {
+      ...i,
+      status: pendingStatus[i.id] ?? i.status,
+      attestationResult: pendingResults[i.id] ?? i.attestationResult,
+      suggestion: suggestOutcome(i, slots),
+      validated: countValidatedEmargements(i, slots),
+      practiceBadge,
+    };
+  });
 
   // Suggestions applicables : émargement complet, issue encore non définie
   const suggestedIds = rows
@@ -265,6 +316,11 @@ export function ResultsSection({
                         <span className="font-medium">{name}</span>
                         <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
                           Émargement {row.validated}/{slots.length}
+                          {row.practiceBadge && (
+                            <Badge variant="secondary">
+                              {row.practiceBadge}
+                            </Badge>
+                          )}
                           {row.suggestion === "a_verifier" &&
                             row.status === INSCRIPTION_STATUS.INSCRIT && (
                               <Badge variant="warning">
