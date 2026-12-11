@@ -8,6 +8,15 @@ import { ProgressionAdminService } from "@/services/progression.service";
 import { z } from "zod";
 import { MAX_TOPICS_PER_GENERATION } from "@/lib/topic-coverage";
 import { miniGameConfigSchema } from "@/lib/progression/mini-games";
+import {
+  nodeColorSchema,
+  nodeScenerySchema,
+  progressionIconSchema,
+  roadStyleSchema,
+  sectorScenerySchema,
+  sectorThemeSchema,
+  vehicleStyleSchema,
+} from "@/lib/progression/path-config";
 
 // Helper to assert super admin
 async function assertSuperAdmin() {
@@ -53,6 +62,26 @@ const nodeSchema = z.object({
   title: z.string().min(1, "Le titre est requis"),
   description: z.string().optional(),
   xpReward: z.number().min(0),
+  sectorId: z.string().nullable().optional(),
+  icon: progressionIconSchema.nullable().optional(),
+  color: nodeColorSchema.nullable().optional(),
+  sceneryKind: nodeScenerySchema.nullable().optional(),
+});
+
+const sectorSchema = z.object({
+  treeId: z.string().min(1),
+  title: z.string().trim().min(1, "Le nom du secteur est requis").max(80),
+  subtitle: z.string().trim().max(160).nullable().optional(),
+  theme: sectorThemeSchema,
+  icon: progressionIconSchema,
+  sceneryKind: sectorScenerySchema,
+});
+
+const treeVisualSettingsSchema = z.object({
+  roadStyle: roadStyleSchema,
+  showScenery: z.boolean(),
+  showVehicle: z.boolean(),
+  vehicleStyle: vehicleStyleSchema,
 });
 
 export async function createProgressionNodeAction(data: unknown) {
@@ -131,6 +160,123 @@ export async function reorderProgressionNodesAction(
     return { success: true };
   } catch (error) {
     logger.error("Erreur reorderProgressionNodesAction:", error);
+    return {
+      success: false,
+      error: getAiErrorMessage(error, "Une erreur est survenue."),
+    };
+  }
+}
+
+export async function assignNodeSectorAction(
+  nodeId: string,
+  sectorId: string | null
+) {
+  try {
+    await assertSuperAdmin();
+    const parsed = z
+      .object({
+        nodeId: z.string().min(1),
+        sectorId: z.string().min(1).nullable(),
+      })
+      .safeParse({ nodeId, sectorId });
+    if (!parsed.success) {
+      return { success: false, error: "Paramètres invalides." };
+    }
+    await ProgressionAdminService.assignNodeSector(
+      parsed.data.nodeId,
+      parsed.data.sectorId
+    );
+    return { success: true };
+  } catch (error) {
+    logger.error("Erreur assignNodeSectorAction:", error);
+    return {
+      success: false,
+      error: getAiErrorMessage(error, "Une erreur est survenue."),
+    };
+  }
+}
+
+export async function createProgressionSectorAction(data: unknown) {
+  try {
+    await assertSuperAdmin();
+    const parsed = sectorSchema.safeParse(data);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0].message };
+    }
+    const sector = await ProgressionAdminService.createProgressionSector(
+      parsed.data
+    );
+    logger.info(
+      `Secteur de progression créé : ${parsed.data.title} (arbre: ${parsed.data.treeId})`
+    );
+    return { success: true, data: sector };
+  } catch (error) {
+    logger.error("Erreur createProgressionSectorAction:", error);
+    return {
+      success: false,
+      error: getAiErrorMessage(error, "Une erreur est survenue."),
+    };
+  }
+}
+
+export async function updateProgressionSectorAction(
+  sectorId: string,
+  data: unknown
+) {
+  try {
+    await assertSuperAdmin();
+    const parsed = sectorSchema.omit({ treeId: true }).safeParse(data);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0].message };
+    }
+    const sector = await ProgressionAdminService.updateProgressionSector(
+      sectorId,
+      parsed.data
+    );
+    logger.info(`Secteur de progression mis à jour : ${parsed.data.title}`);
+    return { success: true, data: sector };
+  } catch (error) {
+    logger.error("Erreur updateProgressionSectorAction:", error);
+    return {
+      success: false,
+      error: getAiErrorMessage(error, "Une erreur est survenue."),
+    };
+  }
+}
+
+export async function deleteProgressionSectorAction(sectorId: string) {
+  try {
+    await assertSuperAdmin();
+    await ProgressionAdminService.deleteProgressionSector(sectorId);
+    logger.info(`Secteur de progression supprimé : ${sectorId}`);
+    return { success: true };
+  } catch (error) {
+    logger.error("Erreur deleteProgressionSectorAction:", error);
+    return {
+      success: false,
+      error: getAiErrorMessage(error, "Une erreur est survenue."),
+    };
+  }
+}
+
+export async function updateTreeVisualSettingsAction(
+  treeId: string,
+  data: unknown
+) {
+  try {
+    await assertSuperAdmin();
+    const parsed = treeVisualSettingsSchema.safeParse(data);
+    if (!parsed.success) {
+      return { success: false, error: "Paramètres visuels invalides." };
+    }
+    const tree = await ProgressionAdminService.updateTreeVisualSettings(
+      treeId,
+      parsed.data
+    );
+    logger.info(`Apparence du parcours mise à jour : ${treeId}`);
+    return { success: true, data: tree };
+  } catch (error) {
+    logger.error("Erreur updateTreeVisualSettingsAction:", error);
     return {
       success: false,
       error: getAiErrorMessage(error, "Une erreur est survenue."),

@@ -43,6 +43,7 @@ import {
   updateProgressionNodeAction,
   deleteProgressionNodeAction,
   reorderProgressionNodesAction,
+  assignNodeSectorAction,
   generateEntireTreeWithAiAction,
   startTreeGenerationFromTopicsAction,
   generateNextTreeNodeAction,
@@ -53,8 +54,24 @@ import {
   type TreeGenerationState,
 } from "./components/TreeGenerationStatus";
 import { getReferencielsAction } from "@/app/actions/referenciel-actions";
-import { ProgressionNodeForm } from "./components/ProgressionNodeForm";
+import {
+  ProgressionNodeForm,
+  type ProgressionNodeFormData,
+} from "./components/ProgressionNodeForm";
+import {
+  PathCustomizationPanel,
+  type AdminSector,
+} from "./components/PathCustomizationPanel";
 import { PlayerModulesPanel } from "./components/PlayerModulesPanel";
+import { ProgressionIcon } from "@/components/progression/ProgressionIcon";
+import {
+  NODE_SCENERY_OPTIONS,
+  SECTOR_THEME_OPTIONS,
+  parseNodeColor,
+  parseNodeScenery,
+  parseProgressionIcon,
+  parseSectorTheme,
+} from "@/lib/progression/path-config";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -73,6 +90,11 @@ interface Node {
   description: string | null;
   order: number;
   xpReward: number;
+  sectorId: string | null;
+  sector: AdminSector | null;
+  icon: string | null;
+  color: string | null;
+  sceneryKind: string | null;
 }
 
 interface Referenciel {
@@ -86,6 +108,11 @@ interface Tree extends TreeGenerationState {
   id: string;
   level: string;
   description: string | null;
+  roadStyle: string;
+  showScenery: boolean;
+  showVehicle: boolean;
+  vehicleStyle: string;
+  sectors: AdminSector[];
   nodes: Node[];
 }
 
@@ -152,6 +179,16 @@ export default function AdminProgressionPage() {
 
   const activeTree = trees.find((t) => t.level === selectedLevel);
   const activeNodes = activeTree?.nodes || [];
+  const activeSectors = activeTree?.sectors || [];
+  const nodeCountBySector = activeNodes.reduce<Record<string, number>>(
+    (acc, node) => {
+      if (node.sectorId) {
+        acc[node.sectorId] = (acc[node.sectorId] ?? 0) + 1;
+      }
+      return acc;
+    },
+    {}
+  );
   const analysedReferenciels = referenciels.filter(
     (r) =>
       hasTopics(r) &&
@@ -224,11 +261,7 @@ export default function AdminProgressionPage() {
     }
   };
 
-  const handleCreateNode = async (data: {
-    title: string;
-    description: string;
-    xpReward: number;
-  }) => {
+  const handleCreateNode = async (data: ProgressionNodeFormData) => {
     if (!activeTree) return;
     try {
       const res = await createProgressionNodeAction({
@@ -248,11 +281,7 @@ export default function AdminProgressionPage() {
     }
   };
 
-  const handleUpdateNode = async (data: {
-    title: string;
-    description: string;
-    xpReward: number;
-  }) => {
+  const handleUpdateNode = async (data: ProgressionNodeFormData) => {
     if (!editingNode) return;
     try {
       const res = await updateProgressionNodeAction(editingNode.id, data);
@@ -264,6 +293,22 @@ export default function AdminProgressionPage() {
         fetchTrees();
       } else {
         toast.error(res.error || "Erreur lors de la mise à jour");
+      }
+    } catch {
+      toast.error("Erreur inattendue.");
+    }
+  };
+
+  const handleAssignNodeSector = async (
+    nodeId: string,
+    sectorId: string | null
+  ) => {
+    try {
+      const res = await assignNodeSectorAction(nodeId, sectorId);
+      if (res.success) {
+        await fetchTrees({ silent: true });
+      } else {
+        toast.error(res.error || "Impossible d'assigner le secteur.");
       }
     } catch {
       toast.error("Erreur inattendue.");
@@ -438,6 +483,19 @@ export default function AdminProgressionPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {activeTree && (
+                <PathCustomizationPanel
+                  treeId={activeTree.id}
+                  level={activeTree.level}
+                  roadStyle={activeTree.roadStyle}
+                  showScenery={activeTree.showScenery}
+                  showVehicle={activeTree.showVehicle}
+                  vehicleStyle={activeTree.vehicleStyle}
+                  sectors={activeSectors}
+                  nodeCountBySector={nodeCountBySector}
+                  onChanged={() => fetchTrees({ silent: true })}
+                />
+              )}
+              {activeTree && (
                 <TreeGenerationStatus
                   tree={activeTree}
                   isRunning={runningTreeId === activeTree.id}
@@ -474,13 +532,52 @@ export default function AdminProgressionPage() {
 
                         <div className="flex flex-col gap-4 rounded-xl border bg-white p-4 transition-shadow hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
                           <div className="space-y-1">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-bold tracking-widest text-gray-400 uppercase">
                                 Étape {index + 1}
                               </span>
                               <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-black text-amber-700">
                                 +{node.xpReward} XP
                               </span>
+                              {node.icon && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  <ProgressionIcon
+                                    icon={parseProgressionIcon(node.icon)}
+                                    className="h-3 w-3"
+                                  />
+                                </span>
+                              )}
+                              {node.sceneryKind && (
+                                <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                  {node.sceneryKind === "none"
+                                    ? "Sans picto"
+                                    : `Picto : ${
+                                        NODE_SCENERY_OPTIONS.find(
+                                          (o) => o.value === node.sceneryKind
+                                        )?.label ?? node.sceneryKind
+                                      }`}
+                                </span>
+                              )}
+                              {node.sector && (
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                    SECTOR_THEME_OPTIONS.find(
+                                      (t) =>
+                                        t.value ===
+                                        parseSectorTheme(node.sector?.theme)
+                                    )?.badgeClass ??
+                                    "border-sky-200 bg-sky-100 text-sky-800"
+                                  }`}
+                                >
+                                  <ProgressionIcon
+                                    icon={parseProgressionIcon(
+                                      node.sector.icon
+                                    )}
+                                    className="h-3 w-3"
+                                  />
+                                  {node.sector.title}
+                                </span>
+                              )}
                             </div>
                             <h3 className="font-bold text-gray-900">
                               {node.title}
@@ -492,7 +589,35 @@ export default function AdminProgressionPage() {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 self-start sm:self-center">
+                          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                            {activeSectors.length > 0 && (
+                              <Select
+                                value={node.sectorId ?? "__none__"}
+                                onValueChange={(val) =>
+                                  handleAssignNodeSector(
+                                    node.id,
+                                    val === "__none__" ? null : val
+                                  )
+                                }
+                              >
+                                <SelectTrigger
+                                  className="h-9 w-[170px] text-xs"
+                                  aria-label={`Secteur de l'étape ${node.title}`}
+                                >
+                                  <SelectValue placeholder="Sans secteur" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__none__">
+                                    Sans secteur
+                                  </SelectItem>
+                                  {activeSectors.map((sec) => (
+                                    <SelectItem key={sec.id} value={sec.id}>
+                                      {sec.title}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            )}
                             <div className="mr-2 flex items-center gap-1 border-r border-gray-100 pr-2">
                               <Button
                                 variant="ghost"
@@ -565,7 +690,7 @@ export default function AdminProgressionPage() {
 
       {/* Dialog for Node Form */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[580px]">
           <DialogHeader>
             <DialogTitle>
               {editingNode ? "Modifier l'étape" : "Ajouter une étape"}
@@ -575,12 +700,18 @@ export default function AdminProgressionPage() {
             </DialogDescription>
           </DialogHeader>
           <ProgressionNodeForm
+            key={editingNode?.id ?? "new-node"}
+            sectors={activeSectors}
             initialData={
               editingNode
                 ? {
                     title: editingNode.title,
                     description: editingNode.description || "",
                     xpReward: editingNode.xpReward,
+                    sectorId: editingNode.sectorId ?? null,
+                    icon: parseProgressionIcon(editingNode.icon),
+                    color: parseNodeColor(editingNode.color),
+                    sceneryKind: parseNodeScenery(editingNode.sceneryKind),
                   }
                 : undefined
             }
