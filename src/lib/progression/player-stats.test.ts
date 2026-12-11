@@ -158,14 +158,24 @@ describe("computeProgressionStats", () => {
 });
 
 describe("lessonScore", () => {
-  it("only counts quiz questions", () => {
+  it("ignores courses, flashcards and videos", () => {
     const exercises = [
       { type: "MICRO_COURSE" },
       { type: "QUIZ_QUESTION" },
       { type: "FLASHCARD" },
+      { type: "VIDEO" },
       { type: "QUIZ_QUESTION" },
     ];
     expect(lessonScore(exercises, 2)).toBe(100);
+    expect(lessonScore(exercises, 1)).toBe(50);
+  });
+
+  it("counts mini-games as graded exercises", () => {
+    const exercises = [
+      { type: "QUIZ_QUESTION" },
+      { type: "MINI_GAME" },
+      { type: "MICRO_COURSE" },
+    ];
     expect(lessonScore(exercises, 1)).toBe(50);
   });
 

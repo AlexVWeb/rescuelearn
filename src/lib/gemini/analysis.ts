@@ -64,7 +64,7 @@ Pour chaque sujet :
 - "keyPoints" : 3 à 8 notions clés à retenir (chiffres, étapes, critères).
 - "pageStart" / "pageEnd" : pages DE L'EXTRAIT (1-based) couvrant le sujet.
 - "questionCapacity" : nombre de questions QCM distinctes et non triviales que le contenu permet (1 à 30).
-- "suggestedFormats" : parmi ${JSON.stringify(SUGGESTED_FORMATS)} ; MINI_GAME uniquement si le sujet décrit une procédure ordonnée.${levelRule}
+- "suggestedFormats" : parmi ${JSON.stringify(SUGGESTED_FORMATS)} ; MINI_GAME si le sujet décrit une procédure ordonnée, des couples notion ↔ valeur (signes ↔ détresse, matériel ↔ débit) ou une classification (grave / simple, à faire / interdit).${levelRule}
 
 Règles : uniquement le contenu du document, rien d'inventé. Tout en français. Si l'extrait ne contient aucun contenu pédagogique, renvoie une liste vide.`;
 }

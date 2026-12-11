@@ -17,6 +17,16 @@ import {
 } from "@/lib/progression/player-stats";
 import { nextVideoWatch } from "@/lib/progression/video";
 import {
+  SPEED_BONUS_XP,
+  earnsSpeedBonus,
+  gradeMiniGame,
+  parseMiniGameConfig,
+  speedBonusXp,
+  targetSecOf,
+  type MiniGameAnswer,
+} from "@/lib/progression/mini-games";
+import { opaqueIdFor } from "@/lib/progression/mini-games-server";
+import {
   LEVEL_CHAIN,
   levelForExperience,
   nodeStatus,
@@ -281,15 +291,26 @@ export class ProgressionPlayerService {
       videoWatches.map((watch) => [watch.exerciseId, watch])
     );
 
+    const exercises = node.exercises.flatMap((ex) => {
+      const client = toClientExercise(
+        ex,
+        watchByExercise.get(ex.id),
+        ex.type === "MINI_GAME" ? opaqueIdFor(attempt.id, ex.id) : undefined
+      );
+      if (!client) {
+        logger.warn(`Mini-jeu ${ex.id} mal configuré : retiré de la session`);
+        return [];
+      }
+      return [client];
+    });
+
     return {
       attemptId: attempt.id,
       nodeId: node.id,
       title: node.title,
       xpReward: node.xpReward,
       hearts,
-      exercises: node.exercises.map((ex) =>
-        toClientExercise(ex, watchByExercise.get(ex.id))
-      ),
+      exercises,
     };
   }
 
@@ -358,6 +379,100 @@ export class ProgressionPlayerService {
       correctAnswerIndex,
       explanation: exercise.question.explanation,
       reference: buildQuestionReference(exercise.question),
+      hearts: remainingHearts,
+    };
+  }
+
+  private static async getMiniGame(attemptNodeId: string, exerciseId: string) {
+    const exercise = await prisma.progressionNodeExercise.findUnique({
+      where: { id: exerciseId },
+      select: { id: true, nodeId: true, type: true, gameConfig: true },
+    });
+    const config =
+      exercise &&
+      exercise.nodeId === attemptNodeId &&
+      exercise.type === "MINI_GAME"
+        ? parseMiniGameConfig(exercise.gameConfig)
+        : null;
+    if (!config) {
+      throw new ProgressionPlayError("Mini-jeu introuvable.");
+    }
+    return config;
+  }
+
+  /** Premier affichage d'un mini-jeu : point de départ du chrono serveur. */
+  static async startMiniGame(
+    userId: string,
+    attemptId: string,
+    exerciseId: string
+  ) {
+    const attempt = await this.getOpenAttempt(userId, attemptId);
+    await this.getMiniGame(attempt.nodeId, exerciseId);
+    await prisma.progressionGameRun.upsert({
+      where: { attemptId_exerciseId: { attemptId, exerciseId } },
+      create: { attemptId, exerciseId },
+      update: {},
+    });
+    return { started: true };
+  }
+
+  /**
+   * Note un mini-jeu côté serveur, une seule fois par tentative. Une réponse
+   * mal formée (ou faite sur une version précédente du jeu) ne coûte rien.
+   */
+  static async answerMiniGame(
+    userId: string,
+    attemptId: string,
+    exerciseId: string,
+    answer: MiniGameAnswer
+  ) {
+    const attempt = await this.getOpenAttempt(userId, attemptId);
+    const config = await this.getMiniGame(attempt.nodeId, exerciseId);
+    const hearts = await this.requireHearts(userId);
+
+    const grade = gradeMiniGame(
+      config,
+      answer,
+      opaqueIdFor(attemptId, exerciseId)
+    );
+    if (!grade.valid) {
+      throw new ProgressionPlayError(
+        "Réponse invalide ou exercice modifié : relance la leçon."
+      );
+    }
+
+    const run = await prisma.progressionGameRun.findUnique({
+      where: { attemptId_exerciseId: { attemptId, exerciseId } },
+      select: { startedAt: true },
+    });
+    const durationMs = run ? Date.now() - run.startedAt.getTime() : null;
+
+    try {
+      await prisma.progressionAttemptAnswer.create({
+        data: { attemptId, exerciseId, isCorrect: grade.isCorrect, durationMs },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ProgressionPlayError("Mini-jeu déjà joué.");
+      }
+      throw error;
+    }
+
+    const remainingHearts = grade.isCorrect
+      ? hearts
+      : (await this.loseHeart(userId)).hearts;
+
+    return {
+      isCorrect: grade.isCorrect,
+      solution: grade.solution,
+      durationMs,
+      speedBonus: earnsSpeedBonus(
+        grade.isCorrect,
+        durationMs,
+        targetSecOf(config)
+      )
+        ? SPEED_BONUS_XP
+        : 0,
       hearts: remainingHearts,
     };
   }
@@ -443,6 +558,7 @@ export class ProgressionPlayerService {
           select: {
             id: true,
             type: true,
+            gameConfig: true,
             videoYoutubeId: true,
             videoDurationSec: true,
           },
@@ -456,13 +572,23 @@ export class ProgressionPlayerService {
 
     const answers = await prisma.progressionAttemptAnswer.findMany({
       where: { attemptId },
-      select: { exerciseId: true, isCorrect: true },
+      select: { exerciseId: true, isCorrect: true, durationMs: true },
     });
-    const answered = new Map(answers.map((a) => [a.exerciseId, a.isCorrect]));
-    const quizIds = node.exercises
-      .filter((ex) => ex.type === "QUIZ_QUESTION")
-      .map((ex) => ex.id);
-    if (quizIds.some((id) => !answered.has(id))) {
+    const answered = new Map(answers.map((a) => [a.exerciseId, a]));
+
+    // Mini-jeux mal configurés : non jouables, ils ne bloquent pas le nœud
+    const miniGames = node.exercises.flatMap((ex) => {
+      const config =
+        ex.type === "MINI_GAME" ? parseMiniGameConfig(ex.gameConfig) : null;
+      return config ? [{ id: ex.id, config }] : [];
+    });
+    const gradedIds = [
+      ...node.exercises
+        .filter((ex) => ex.type === "QUIZ_QUESTION")
+        .map((ex) => ex.id),
+      ...miniGames.map((g) => g.id),
+    ];
+    if (gradedIds.some((id) => !answered.has(id))) {
       throw new ProgressionPlayError(
         "Toutes les questions doivent être répondues."
       );
@@ -489,9 +615,12 @@ export class ProgressionPlayerService {
       }
     }
 
+    const playableExercises = node.exercises.filter(
+      (ex) => ex.type !== "MINI_GAME" || miniGames.some((g) => g.id === ex.id)
+    );
     const score = lessonScore(
-      node.exercises,
-      quizIds.filter((id) => answered.get(id)).length
+      playableExercises,
+      gradedIds.filter((id) => answered.get(id)?.isCorrect).length
     );
 
     // Clôture atomique : une tentative ne peut être validée qu'une fois.
@@ -504,7 +633,16 @@ export class ProgressionPlayerService {
     }
 
     const firstCompletion = await this.recordProgress(userId, node.id, score);
-    const xpGained = firstCompletion ? node.xpReward : 0;
+    const bonusXp = firstCompletion
+      ? speedBonusXp(
+          miniGames.map((g) => ({
+            isCorrect: answered.get(g.id)?.isCorrect ?? false,
+            durationMs: answered.get(g.id)?.durationMs ?? null,
+            targetSec: targetSecOf(g.config),
+          }))
+        )
+      : 0;
+    const xpGained = firstCompletion ? node.xpReward + bonusXp : 0;
 
     const dbUser = await prisma.user.findUnique({
       where: { id: userId },
@@ -533,6 +671,7 @@ export class ProgressionPlayerService {
 
     return {
       xpGained,
+      speedBonusXp: bonusXp,
       alreadyCompleted: !firstCompletion,
       score,
       totalXp: updatedUser.xp,

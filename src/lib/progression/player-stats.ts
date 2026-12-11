@@ -137,14 +137,18 @@ export function computeProgressionStats(
   };
 }
 
+// Exercices notés : questions de quiz et mini-jeux
+const GRADED_TYPES = new Set(["QUIZ_QUESTION", "MINI_GAME"]);
+
 /**
- * Score d'une leçon : seules les questions de quiz sont notées, les
- * micro-cours et fiches mémo ne comptent pas. Sans quiz, la leçon vaut 100 %.
+ * Score d'une leçon : seules les questions de quiz et mini-jeux sont notés,
+ * les micro-cours, fiches mémo et vidéos ne comptent pas. Sans exercice noté,
+ * la leçon vaut 100 %.
  */
 export function lessonScore(
   exercises: { type: string }[],
   correctAnswers: number
 ): number {
-  const graded = exercises.filter((ex) => ex.type === "QUIZ_QUESTION").length;
+  const graded = exercises.filter((ex) => GRADED_TYPES.has(ex.type)).length;
   return graded > 0 ? Math.round((correctAnswers / graded) * 100) : 100;
 }

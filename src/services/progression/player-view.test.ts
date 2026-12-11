@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { resolvePlayerLevel } from "./player-view";
+import { resolvePlayerLevel, toClientExercise } from "./player-view";
+import { localIdFor } from "@/lib/progression/mini-games";
 
 const tree = (level: string, nodeIds: string[]) => ({
   level,
@@ -56,5 +57,55 @@ describe("resolvePlayerLevel", () => {
     );
     expect(res?.tree.level).toBe("SST");
     expect(res?.nextLevel).toBeNull();
+  });
+});
+
+const baseExercise = {
+  id: "ex1",
+  order: 0,
+  courseTitle: null,
+  courseContent: null,
+  question: null,
+  learningCard: null,
+  videoYoutubeId: null,
+  videoTitle: null,
+  videoDurationSec: null,
+};
+
+describe("toClientExercise — MINI_GAME", () => {
+  const gameConfig = {
+    kind: "MATCHING",
+    prompt: "Relie",
+    explanation: "Secret",
+    pairs: [
+      { left: "A", right: "1" },
+      { left: "B", right: "2" },
+      { left: "C", right: "3" },
+      { left: "D", right: "4" },
+    ],
+  };
+
+  it("sends the player view without solution", () => {
+    const res = toClientExercise(
+      { ...baseExercise, type: "MINI_GAME", gameConfig },
+      null,
+      localIdFor("s")
+    );
+    expect(res?.miniGame?.kind).toBe("MATCHING");
+    expect(JSON.stringify(res)).not.toContain("Secret");
+  });
+
+  it("returns null for an invalid configuration", () => {
+    expect(
+      toClientExercise(
+        {
+          ...baseExercise,
+          type: "MINI_GAME",
+          gameConfig: { kind: "MATCHING" },
+        },
+        null,
+        localIdFor("s")
+      )
+    ).toBeNull();
   });
 });

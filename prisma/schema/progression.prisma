@@ -60,7 +60,7 @@ model ProgressionNodeExercise {
   courseTitle   String?
   courseContent String? @db.Text // Format Markdown pour faciliter la génération IA
 
-  // Configuration JSON générique pour de futurs mini-jeux (ex: ordonner des gestes)
+  // Mini-jeu (MINI_GAME) : configuration validée par src/lib/progression/mini-games.ts
   gameConfig Json?
 
   // Contenu Vidéo : identifiant YouTube (11 caractères) extrait de l'URL côté serveur
@@ -70,6 +70,7 @@ model ProgressionNodeExercise {
 
   attemptAnswers ProgressionAttemptAnswer[]
   videoWatches   PlayerVideoWatch[]
+  gameRuns       ProgressionGameRun[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -105,6 +106,7 @@ model ProgressionAttempt {
   nodeId      String
   node        ProgressionNode            @relation(fields: [nodeId], references: [id], onDelete: Cascade)
   answers     ProgressionAttemptAnswer[]
+  gameRuns    ProgressionGameRun[]
   startedAt   DateTime                   @default(now())
   completedAt DateTime?
 
@@ -119,6 +121,8 @@ model ProgressionAttemptAnswer {
   exerciseId String
   exercise   ProgressionNodeExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
   isCorrect  Boolean
+  // Mini-jeux : durée mesurée côté serveur depuis ProgressionGameRun.startedAt
+  durationMs Int?
   answeredAt DateTime                @default(now())
 
   @@unique([attemptId, exerciseId])
@@ -138,4 +142,17 @@ model PlayerVideoWatch {
   completedAt      DateTime?
 
   @@unique([userId, exerciseId])
+}
+
+// Début d'un mini-jeu dans une tentative : sert à mesurer la durée côté
+// serveur (bonus de vitesse). Le premier affichage fait foi.
+model ProgressionGameRun {
+  attemptId  String
+  attempt    ProgressionAttempt      @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   ProgressionNodeExercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  startedAt  DateTime                @default(now())
+
+  @@id([attemptId, exerciseId])
+  @@index([exerciseId])
 }

@@ -1,9 +1,15 @@
 import { prisma } from "@/lib/prisma";
+import { logger } from "@/lib/logger";
 import { answerLetter, shuffleOptions } from "@/lib/quiz-answers";
+import {
+  fromAiMiniGame,
+  type AiMiniGame,
+  type MiniGameConfig,
+} from "@/lib/progression/mini-games";
 import { Prisma } from "@prisma/client";
 
 export type AiExercise = {
-  type: "MICRO_COURSE" | "QUIZ_QUESTION" | "FLASHCARD";
+  type: "MICRO_COURSE" | "QUIZ_QUESTION" | "FLASHCARD" | "MINI_GAME";
   courseTitle?: string;
   courseContent?: string;
   questionText?: string;
@@ -13,6 +19,8 @@ export type AiExercise = {
   flashcardTheme?: string;
   flashcardInfo?: string;
   flashcardReference?: string;
+  gameConfig?: MiniGameConfig; // déjà converti (génération d'un nœud)
+  miniGame?: AiMiniGame; // brut (génération d'arbre complet)
   description?: string;
   content?: string;
 };
@@ -56,7 +64,17 @@ export async function persistAiExercises(
     topicId?: string;
   }
 ) {
-  for (const [order, ex] of exercises.entries()) {
+  let order = 0;
+  for (const ex of exercises) {
+    const gameConfig =
+      ex.type === "MINI_GAME"
+        ? (ex.gameConfig ?? fromAiMiniGame(ex.miniGame))
+        : null;
+    if (ex.type === "MINI_GAME" && !gameConfig) {
+      logger.warn(`Mini-jeu IA invalide ignoré (nœud ${nodeId})`);
+      continue;
+    }
+
     let questionId: number | null = null;
     let learningCardId: number | null = null;
 
@@ -97,17 +115,20 @@ export async function persistAiExercises(
     await tx.progressionNodeExercise.create({
       data: {
         nodeId,
-        order,
+        order: order++,
         type: ex.type,
         questionId,
         learningCardId,
         courseTitle: ex.courseTitle || null,
         courseContent:
-          ex.courseContent ||
-          ex.explanation ||
-          ex.description ||
-          ex.content ||
-          null,
+          ex.type !== "MINI_GAME"
+            ? ex.courseContent ||
+              ex.explanation ||
+              ex.description ||
+              ex.content ||
+              null
+            : null,
+        gameConfig: gameConfig ?? Prisma.DbNull,
       },
     });
   }

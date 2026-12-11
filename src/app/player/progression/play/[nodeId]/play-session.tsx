@@ -12,9 +12,11 @@ import {
   Volume2,
   VolumeX,
   BookOpen,
+  Zap,
 } from "lucide-react";
 import {
   answerExerciseAction,
+  answerMiniGameAction,
   submitNodeCompletionAction,
 } from "@/app/actions/progression-player-actions";
 import { useRouter } from "next/navigation";
@@ -23,6 +25,11 @@ import { cn } from "@/lib/utils";
 import { MarkdownContent } from "@/components/markdown-content";
 import { PlaySessionExercise } from "@/types/progression";
 import { VideoExercise } from "./video-exercise";
+import { MiniGameExercise } from "./mini-game-exercise";
+import type {
+  MiniGameAnswer,
+  MiniGameSolution,
+} from "@/lib/progression/mini-games";
 import { QuestionReferenceLink } from "@/components/question-reference-link";
 import {
   openReferencielPdf,
@@ -53,6 +60,7 @@ export default function PlaySessionClient({
   const [isGameOver, setIsGameOver] = useState(false);
   const [result, setResult] = useState<{
     xpGained: number;
+    speedBonusXp: number;
     score: number;
     alreadyCompleted: boolean;
   } | null>(null);
@@ -68,6 +76,14 @@ export default function PlaySessionClient({
     correctAnswerIndex: number;
     explanation: string | null;
     reference: QuestionReference | null;
+  } | null>(null);
+  const [miniGameAnswer, setMiniGameAnswer] = useState<MiniGameAnswer | null>(
+    null
+  );
+  const [miniGameResult, setMiniGameResult] = useState<{
+    isCorrect: boolean;
+    solution: MiniGameSolution;
+    speedBonus: number;
   } | null>(null);
   const [isCardFlipped, setIsCardFlipped] = useState(false);
   // Vidéos validées par le serveur (visionnage complet)
@@ -164,12 +180,45 @@ export default function PlaySessionClient({
     }
   };
 
+  const handleValidateMiniGame = async () => {
+    if (!miniGameAnswer || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const res = await answerMiniGameAction({
+        attemptId,
+        exerciseId: currentExercise.id,
+        answer: miniGameAnswer,
+      });
+      if (!res.success || !res.data) {
+        toast.error(res.error || "Erreur de validation.");
+        if (res.error === "Plus de vies disponibles.") setIsGameOver(true);
+        return;
+      }
+      setIsAnswered(true);
+      setMiniGameResult({
+        isCorrect: res.data.isCorrect,
+        solution: res.data.solution,
+        speedBonus: res.data.speedBonus,
+      });
+      setHearts(res.data.hearts);
+      playSound(res.data.isCorrect ? "correct" : "incorrect");
+      if (!res.data.isCorrect) navigator.vibrate?.(80);
+      if (!res.data.isCorrect && res.data.hearts <= 0) setIsGameOver(true);
+    } catch {
+      toast.error("Une erreur inattendue est survenue.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleNext = async () => {
     if (isSubmitting) return;
     playSound("click");
     setSelectedOptionIdx(null);
     setIsAnswered(false);
     setFeedback(null);
+    setMiniGameAnswer(null);
+    setMiniGameResult(null);
     setIsCardFlipped(false);
 
     if (currentIndex + 1 < exercises.length) {
@@ -182,6 +231,7 @@ export default function PlaySessionClient({
         if (res.success && res.data) {
           setResult({
             xpGained: res.data.xpGained,
+            speedBonusXp: res.data.speedBonusXp ?? 0,
             score: res.data.score,
             alreadyCompleted: res.data.alreadyCompleted,
           });
@@ -251,6 +301,12 @@ export default function PlaySessionClient({
                 <span className="text-xs font-bold tracking-widest text-gray-500 uppercase dark:text-slate-400">
                   XP gagnés
                 </span>
+                {result.speedBonusXp > 0 && (
+                  <span className="mt-1 flex items-center justify-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                    <Zap className="h-3 w-3" aria-hidden /> dont +
+                    {result.speedBonusXp} XP réflexe
+                  </span>
+                )}
               </>
             )}
           </div>
@@ -422,6 +478,38 @@ export default function PlaySessionClient({
           />
         )}
 
+        {/* MINI_GAME TYPE */}
+        {currentExercise.type === "MINI_GAME" && currentExercise.miniGame && (
+          <div className="space-y-4">
+            <MiniGameExercise
+              key={currentExercise.id}
+              attemptId={attemptId}
+              exerciseId={currentExercise.id}
+              game={currentExercise.miniGame}
+              solution={miniGameResult?.solution ?? null}
+              onAnswerChange={setMiniGameAnswer}
+            />
+            {miniGameResult && (
+              <div
+                className={cn(
+                  "flex items-center gap-2 rounded-2xl p-3 text-sm font-black",
+                  miniGameResult.isCorrect
+                    ? "bg-green-50 text-green-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+                    : "bg-red-50 text-red-800 dark:bg-rose-950/60 dark:text-rose-200"
+                )}
+              >
+                {miniGameResult.isCorrect ? "Parfait !" : "Pas tout à fait…"}
+                {miniGameResult.speedBonus > 0 && (
+                  <span className="ml-auto flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                    <Zap className="h-4 w-4" aria-hidden /> Réflexe ! +
+                    {miniGameResult.speedBonus} XP
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* FLASHCARD TYPE */}
         {currentExercise.type === "FLASHCARD" && (
           <div className="animate-fade-in flex flex-col items-center justify-center space-y-6">
@@ -510,6 +598,14 @@ export default function PlaySessionClient({
             onClick={handleValidateAnswer}
           >
             Valider la réponse
+          </Button>
+        ) : currentExercise.type === "MINI_GAME" && !isAnswered ? (
+          <Button
+            className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-blue-600 py-6 font-bold text-white hover:bg-blue-700"
+            disabled={!miniGameAnswer || isSubmitting}
+            onClick={handleValidateMiniGame}
+          >
+            Valider
           </Button>
         ) : (
           <Button

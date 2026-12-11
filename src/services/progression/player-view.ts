@@ -1,5 +1,10 @@
-import type { ProgressionExerciseType } from "@prisma/client";
+import type { Prisma, ProgressionExerciseType } from "@prisma/client";
 import { isR2PdfUrl } from "@/lib/referenciel-pdf";
+import {
+  buildPlayerGame,
+  parseMiniGameConfig,
+  type IdFor,
+} from "@/lib/progression/mini-games";
 
 // Mise en forme côté joueur : statut des nœuds, couleurs et exercices
 // envoyés au client (sans les réponses).
@@ -103,14 +108,27 @@ type SessionExercise = {
   videoYoutubeId: string | null;
   videoTitle: string | null;
   videoDurationSec: number | null;
+  gameConfig: Prisma.JsonValue | null;
 };
 
 type VideoWatchState = { watchedSec: number; completedAt: Date | null };
 
 export function toClientExercise(
   ex: SessionExercise,
-  videoWatch?: VideoWatchState | null
+  videoWatch?: VideoWatchState | null,
+  idFor?: IdFor
 ) {
+  if (ex.type === "MINI_GAME") {
+    const config = parseMiniGameConfig(ex.gameConfig);
+    // Mini-jeu mal configuré : non jouable, retiré de la session
+    if (!config || !idFor) return null;
+    return {
+      id: ex.id,
+      type: ex.type,
+      order: ex.order,
+      miniGame: buildPlayerGame(config, idFor),
+    };
+  }
   if (ex.type === "QUIZ_QUESTION" && ex.question) {
     return {
       id: ex.id,

@@ -24,6 +24,21 @@ export const changelogData: ChangelogItem[] = [
     ],
   },
   {
+    id: "mini-jeux-parcours-progression",
+    title: "Mini-Jeux Interactifs dans les Parcours de Progression",
+    description:
+      "Trois nouveaux mini-jeux interactifs viennent dynamiser vos leçons entre micro-cours et QCM pour ancrer vos réflexes de secourisme tout en gagnant des bonus d'XP de rapidité.",
+    date: "2026-12-06",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Chrono-Procédure : remettez dans le bon ordre les étapes d'une conduite à tenir (avec parfois un geste dangereux ou inutile à écarter).",
+      "Duos Secouristes : associez rapidement les signes aux détresses, le matériel aux débits ou les numéros aux services d'urgence.",
+      "Trieur Réflexe : classez des situations par glissement (swipe tactile ou boutons) dans 2 ou 3 catégories, avec récapitulatif explicatif après validation.",
+      "Bonus « Réflexe ! +5 XP » attribué sur la première réussite d'un nœud lorsque vous complétez un mini-jeu sans erreur sous le temps cible.",
+    ],
+  },
+  {
     id: "quiz-multijoueur-animer-session",
     title: "Quiz Multijoueur Intégré à la Phase « Animer »",
     description:

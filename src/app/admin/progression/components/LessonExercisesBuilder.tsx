@@ -15,12 +15,19 @@ import {
   HelpCircle,
   GraduationCap,
   PlayCircle,
+  Gamepad2,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Exercise } from "@/types/progression";
 import { answerIndex } from "@/lib/quiz-answers";
+import {
+  MINI_GAME_LABELS,
+  emptyMiniGameConfig,
+  miniGameConfigIssue,
+} from "@/lib/progression/mini-games";
 import { ExerciseItemPicker, type PickerItem } from "./ExerciseItemPicker";
 import { VideoExerciseConfig } from "./VideoExerciseConfig";
+import { MiniGameConfigForm } from "./MiniGameConfig";
 
 export interface AdminQuestion {
   id: number;
@@ -67,6 +74,7 @@ export function LessonExercisesBuilder({
       videoUrl: ex.videoUrl || "",
       videoTitle: ex.videoTitle || "",
       videoDurationSec: ex.videoDurationSec ?? null,
+      gameConfig: ex.gameConfig ?? null,
       // Questions / fiches générées par l'IA, créées en base à la sauvegarde
       _newQuestion: ex._newQuestion,
       _newFlashcard: ex._newFlashcard,
@@ -117,6 +125,7 @@ export function LessonExercisesBuilder({
         type === "MICRO_COURSE"
           ? "# Introduction\nSaisissez le contenu en Markdown..."
           : "",
+      gameConfig: type === "MINI_GAME" ? emptyMiniGameConfig("ORDERING") : null,
     };
     setExercises([...exercises, newEx]);
   };
@@ -146,6 +155,17 @@ export function LessonExercisesBuilder({
   };
 
   const handleSave = async () => {
+    const invalid = exercises.findIndex(
+      (ex) =>
+        ex.type === "MINI_GAME" && miniGameConfigIssue(ex.gameConfig) !== null
+    );
+    if (invalid >= 0) {
+      toast.error(
+        `Exercice ${invalid + 1} : ${miniGameConfigIssue(exercises[invalid].gameConfig)}`
+      );
+      return;
+    }
+
     setIsSaving(true);
     try {
       await onSave(exercises);
@@ -223,6 +243,14 @@ export function LessonExercisesBuilder({
                         <>
                           <PlayCircle className="h-4 w-4 text-rose-600" />
                           <span>Vidéo</span>
+                        </>
+                      )}
+                      {ex.type === "MINI_GAME" && ex.gameConfig && (
+                        <>
+                          <Gamepad2 className="h-4 w-4 text-amber-600" />
+                          <span>
+                            Mini-jeu · {MINI_GAME_LABELS[ex.gameConfig.kind]}
+                          </span>
                         </>
                       )}
                     </CardTitle>
@@ -376,6 +404,16 @@ export function LessonExercisesBuilder({
                       onChange={(fields) => handleUpdateExercise(index, fields)}
                     />
                   )}
+
+                  {/* MINI-GAME CONFIG */}
+                  {ex.type === "MINI_GAME" && ex.gameConfig && (
+                    <MiniGameConfigForm
+                      config={ex.gameConfig}
+                      onChange={(gameConfig) =>
+                        handleUpdateExercise(index, { gameConfig })
+                      }
+                    />
+                  )}
                 </CardContent>
               </Card>
             );
@@ -419,6 +457,14 @@ export function LessonExercisesBuilder({
           onClick={() => handleAddExercise("VIDEO")}
         >
           <Plus className="h-4 w-4" /> Vidéo
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex items-center gap-1.5"
+          onClick={() => handleAddExercise("MINI_GAME")}
+        >
+          <Gamepad2 className="h-4 w-4" /> Mini-jeu
         </Button>
       </div>
     </div>

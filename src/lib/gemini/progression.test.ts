@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { findIncompleteExercise } from "./progression";
+import {
+  buildProgressionPrompt,
+  findIncompleteExercise,
+  toProgressionLesson,
+} from "./progression";
 
 const quiz = {
   type: "QUIZ_QUESTION",
@@ -47,5 +51,38 @@ describe("findIncompleteExercise", () => {
     expect(findIncompleteExercise([{ type: "FLASHCARD" }])).toMatch(
       /fiche vide/
     );
+  });
+});
+
+describe("mini-games in node generation", () => {
+  it("places valid mini-games right after the courses and drops invalid ones", () => {
+    const lesson = toProgressionLesson({
+      title: "t",
+      description: "d",
+      microCourses: [{ courseTitle: "c", courseContent: "# c" }],
+      quizzes: [
+        { questionText: "q", options: ["a", "b", "c", "d"], correctAnswer: 0 },
+      ],
+      miniGames: [
+        { kind: "ORDERING", prompt: "p", steps: ["a", "b", "c", "d"] },
+        { kind: "MATCHING", prompt: "p", pairs: [] },
+      ],
+    });
+    expect(lesson.exercises.map((e) => e.type)).toEqual([
+      "MICRO_COURSE",
+      "MINI_GAME",
+      "QUIZ_QUESTION",
+    ]);
+    expect(lesson.exercises[1].gameConfig?.kind).toBe("ORDERING");
+  });
+
+  it("describes mini-games in the prompt only when requested", () => {
+    const base = { microCourseCount: 1, quizCount: 1, flashcardCount: 0 };
+    expect(buildProgressionPrompt("Hémorragies", base)).not.toContain(
+      "miniGames"
+    );
+    expect(
+      buildProgressionPrompt("Hémorragies", { ...base, miniGameCount: 1 })
+    ).toContain('"miniGames"');
   });
 });
