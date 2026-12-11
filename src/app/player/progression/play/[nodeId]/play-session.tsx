@@ -36,6 +36,7 @@ import {
   pageFromReference,
   type QuestionReference,
 } from "@/lib/open-referenciel-pdf";
+import { markNodeJustCompleted } from "@/app/player/components/learning-path/celebration";
 
 interface PlaySessionClientProps {
   sessionData: {
@@ -322,7 +323,12 @@ export default function PlaySessionClient({
         </div>
         <Button
           className="w-full rounded-2xl bg-emerald-600 py-6 font-bold text-white hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600"
-          onClick={() => router.push("/player/progresser")}
+          onClick={() => {
+            if (!result.alreadyCompleted) {
+              markNodeJustCompleted(sessionData.nodeId);
+            }
+            router.push("/player/progresser");
+          }}
         >
           Continuer l'aventure
         </Button>

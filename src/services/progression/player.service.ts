@@ -31,9 +31,17 @@ import {
   levelForExperience,
   nodeStatus,
   resolvePlayerLevel,
-  themeColorForIndex,
+  themeColorForNode,
   toClientExercise,
 } from "./player-view";
+import {
+  parseNodeScenery,
+  parseProgressionIcon,
+  parseRoadStyle,
+  parseSectorScenery,
+  parseSectorTheme,
+  parseVehicleStyle,
+} from "@/lib/progression/path-config";
 
 // Erreur métier dont le message peut être montré au joueur
 export class ProgressionPlayError extends Error {}
@@ -71,6 +79,9 @@ export class ProgressionPlayerService {
         include: {
           nodes: {
             orderBy: { order: "asc" },
+            include: {
+              sector: true,
+            },
           },
         },
       }),
@@ -98,6 +109,9 @@ export class ProgressionPlayerService {
       include: {
         nodes: {
           orderBy: { order: "asc" },
+          include: {
+            sector: true,
+          },
         },
       },
     });
@@ -116,7 +130,19 @@ export class ProgressionPlayerService {
       description: node.description || "",
       xpReward: node.xpReward,
       status: nodeStatus(tree.nodes, index, completedNodeIds),
-      themeColor: themeColorForIndex(index),
+      themeColor: themeColorForNode(node.color, index),
+      icon: parseProgressionIcon(node.icon),
+      sceneryKind: parseNodeScenery(node.sceneryKind),
+      sector: node.sector
+        ? {
+            id: node.sector.id,
+            title: node.sector.title,
+            subtitle: node.sector.subtitle || "",
+            theme: parseSectorTheme(node.sector.theme),
+            icon: parseProgressionIcon(node.sector.icon) ?? "shield",
+            sceneryKind: parseSectorScenery(node.sector.sceneryKind),
+          }
+        : null,
     }));
 
     const stats = await this.getPlayerStats(user.id);
@@ -125,6 +151,10 @@ export class ProgressionPlayerService {
       treeId: tree.id,
       level: tree.level,
       nextLevel,
+      roadStyle: parseRoadStyle(tree.roadStyle),
+      showScenery: tree.showScenery ?? true,
+      showVehicle: tree.showVehicle ?? true,
+      vehicleStyle: parseVehicleStyle(tree.vehicleStyle, tree.level),
       nodes: nodesWithStatus,
       stats,
     };

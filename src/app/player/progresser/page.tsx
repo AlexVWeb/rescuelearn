@@ -7,22 +7,16 @@ import {
   type LevelProgress,
 } from "../components/PlayerStatsBanner";
 import { PlayerOnboarding } from "../components/PlayerOnboarding";
-import { LearningPath } from "../components/LearningPath";
+import { LearningPath, type LevelNode } from "../components/LearningPath";
+import type {
+  RoadStyle,
+  VehicleStyle,
+} from "../components/learning-path/types";
+import { consumeJustCompletedNode } from "../components/learning-path/celebration";
 import { getPlayerProgressionPathAction } from "@/app/actions/progression-player-actions";
 import { useRouter } from "next/navigation";
 import { usePlayerSound } from "../hooks/usePlayerSound";
 import { usePlayerOnboarding } from "../hooks/usePlayerOnboarding";
-
-interface LevelNode {
-  id: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  type: "quiz" | "snv" | "card"; // compatible with LearningPath render logic
-  status: "completed" | "current" | "locked";
-  xpReward: number;
-  themeColor: string;
-}
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("fr-FR", {
@@ -41,15 +35,20 @@ export default function ProgresserPage() {
   const [hearts, setHearts] = useState(0);
   const [nextHeartAt, setNextHeartAt] = useState<string | null>(null);
   const [levels, setLevels] = useState<LevelNode[]>([]);
+  const [roadStyle, setRoadStyle] = useState<RoadStyle>("asphalt");
+  const [showScenery, setShowScenery] = useState(true);
+  const [showVehicle, setShowVehicle] = useState(true);
+  const [vehicleStyle, setVehicleStyle] = useState<VehicleStyle>("rescuer");
   const [levelProgress, setLevelProgress] = useState<LevelProgress | null>(
     null
   );
+  const [celebratedNodeId, setCelebratedNodeId] = useState<string | null>(null);
 
   const loadPath = async () => {
     const pathRes = await getPlayerProgressionPathAction();
     if (pathRes.success && pathRes.data) {
       // Convert node structure to match visual component props
-      const mappedNodes = pathRes.data.nodes.map((node) => ({
+      const mappedNodes: LevelNode[] = pathRes.data.nodes.map((node) => ({
         id: node.id,
         title: node.title,
         subtitle: node.subtitle,
@@ -58,8 +57,15 @@ export default function ProgresserPage() {
         status: node.status,
         xpReward: node.xpReward,
         themeColor: node.themeColor,
+        icon: node.icon,
+        sceneryKind: node.sceneryKind,
+        sector: node.sector,
       }));
       setLevels(mappedNodes);
+      setRoadStyle(pathRes.data.roadStyle);
+      setShowScenery(pathRes.data.showScenery);
+      setShowVehicle(pathRes.data.showVehicle);
+      setVehicleStyle(pathRes.data.vehicleStyle);
       setLevelProgress({
         level: pathRes.data.level,
         nextLevel: pathRes.data.nextLevel,
@@ -71,6 +77,17 @@ export default function ProgresserPage() {
       setHearts(pathRes.data.stats.hearts);
       setNextHeartAt(pathRes.data.stats.nextHeartAt);
       setStreak(pathRes.data.stats.streak);
+
+      const justCompleted = consumeJustCompletedNode();
+      if (
+        justCompleted &&
+        mappedNodes.some(
+          (n) => n.id === justCompleted && n.status === "completed"
+        )
+      ) {
+        setCelebratedNodeId(justCompleted);
+        playSound("success");
+      }
     }
   };
 
@@ -119,7 +136,7 @@ export default function ProgresserPage() {
         </div>
       )}
 
-      <div className="mx-auto max-w-2xl py-4">
+      <div className="py-2">
         {levels.length === 0 ? (
           <div className="text-muted-foreground flex flex-col items-center justify-center rounded-3xl border-2 border-dashed p-8 text-center dark:border-slate-800 dark:bg-slate-900/40">
             <p className="text-lg font-semibold text-gray-700 dark:text-slate-200">
@@ -133,6 +150,14 @@ export default function ProgresserPage() {
         ) : (
           <LearningPath
             levels={levels}
+            levelName={levelProgress?.level}
+            nextLevel={levelProgress?.nextLevel}
+            roadStyle={roadStyle}
+            showScenery={showScenery}
+            showVehicle={showVehicle}
+            vehicleStyle={vehicleStyle}
+            celebratedNodeId={celebratedNodeId}
+            onNodeSelect={() => playSound("click")}
             onLevelClick={(node) => {
               if (node.status === "locked") {
                 playSound("locked");

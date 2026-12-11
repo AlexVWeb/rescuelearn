@@ -1,169 +1,408 @@
 "use client";
 
-import React from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Compass, MapPin, Sparkles } from "lucide-react";
 import {
-  Check,
-  Lock,
-  Star,
-  HelpCircle,
-  Activity,
-  BookOpen,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+  computeLearningPathLayout,
+  PATH_VIEWBOX_WIDTH,
+} from "./learning-path/path-geometry";
+import { PathScenery } from "./learning-path/PathScenery";
+import { PathNodeButton } from "./learning-path/PathNodeButton";
+import { RescuyRoadVehicle } from "./learning-path/RescuyRoadVehicle";
+import { triggerPathConfetti } from "./learning-path/celebration";
+import { ROAD_STYLE_PALETTES } from "./learning-path/road-styles";
+import type { LevelNode, RoadStyle, VehicleStyle } from "./learning-path/types";
 
-interface LevelNode {
-  id: string;
-  title: string;
-  subtitle: string;
-  description: string;
-  type: "quiz" | "snv" | "card";
-  status: "completed" | "current" | "locked";
-  xpReward: number;
-  themeColor: string;
-}
+export type { LevelNode };
 
 interface LearningPathProps {
   levels: LevelNode[];
+  levelName?: string;
+  nextLevel?: string | null;
+  roadStyle?: RoadStyle;
+  showScenery?: boolean;
+  showVehicle?: boolean;
+  vehicleStyle?: VehicleStyle;
+  celebratedNodeId?: string | null;
+  onNodeSelect?: (node: LevelNode) => void;
   onLevelClick: (node: LevelNode) => void;
 }
 
-export function LearningPath({ levels, onLevelClick }: LearningPathProps) {
+export function LearningPath({
+  levels,
+  levelName,
+  nextLevel,
+  roadStyle = "asphalt",
+  showScenery = true,
+  showVehicle = true,
+  vehicleStyle = "rescuer",
+  celebratedNodeId = null,
+  onNodeSelect,
+  onLevelClick,
+}: LearningPathProps) {
+  const reducedMotion = Boolean(useReducedMotion());
+  const gradientId = useId();
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const currentNodeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const hasAutoScrolledRef = useRef(false);
+  const hasCelebratedRef = useRef<string | null>(null);
+
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [showJumpButton, setShowJumpButton] = useState(false);
+
+  const layout = useMemo(() => computeLearningPathLayout(levels), [levels]);
+  const completedCount = useMemo(
+    () => levels.filter((level) => level.status === "completed").length,
+    [levels]
+  );
+
+  const scrollToCurrentNode = useCallback(
+    (behavior: ScrollBehavior = "smooth") => {
+      const target = currentNodeButtonRef.current;
+      if (!target || typeof target.scrollIntoView !== "function") return;
+      target.scrollIntoView({
+        behavior: reducedMotion ? "auto" : behavior,
+        block: "center",
+      });
+    },
+    [reducedMotion]
+  );
+
+  // Défilement initial doux vers l'étape courante si le joueur a déjà avancé
+  useEffect(() => {
+    if (hasAutoScrolledRef.current) return;
+    if (layout.currentNodeIndex >= 2 && currentNodeButtonRef.current) {
+      hasAutoScrolledRef.current = true;
+      const timer = window.setTimeout(() => {
+        scrollToCurrentNode("smooth");
+      }, 220);
+      return () => window.clearTimeout(timer);
+    }
+  }, [layout.currentNodeIndex, scrollToCurrentNode]);
+
+  // Célébration au retour d'une étape fraîchement réussie
+  useEffect(() => {
+    if (!celebratedNodeId || hasCelebratedRef.current === celebratedNodeId) {
+      return;
+    }
+    const exists = levels.some((n) => n.id === celebratedNodeId);
+    if (!exists) return;
+
+    hasCelebratedRef.current = celebratedNodeId;
+    triggerPathConfetti(reducedMotion);
+  }, [celebratedNodeId, levels, reducedMotion]);
+
+  // Ferme la bulle d'aperçu au clavier (Échap) ou au clic hors de la zone
+  useEffect(() => {
+    if (!selectedNodeId) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedNodeId(null);
+      }
+    };
+
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest("[data-learning-node-root='true']")) return;
+      setSelectedNodeId(null);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [selectedNodeId]);
+
+  // Observe si le nœud courant sort de l'écran pour afficher le bouton "Mon étape"
+  useEffect(() => {
+    const target = currentNodeButtonRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) {
+          setShowJumpButton(!entry.isIntersecting);
+        }
+      },
+      { threshold: 0.25 }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [layout.currentNodeIndex, levels.length]);
+
+  const activeSegment = useMemo(
+    () => layout.segments.find((segment) => segment.state === "active") ?? null,
+    [layout.segments]
+  );
+
+  const handleSelectNode = useCallback(
+    (node: LevelNode) => {
+      onNodeSelect?.(node);
+      setSelectedNodeId((prev) => (prev === node.id ? null : node.id));
+    },
+    [onNodeSelect]
+  );
+
+  const handleLaunchNode = useCallback(
+    (node: LevelNode) => {
+      setSelectedNodeId(null);
+      onLevelClick(node);
+    },
+    [onLevelClick]
+  );
+
+  const handleLockedAttempt = useCallback(
+    (node: LevelNode) => {
+      setSelectedNodeId(null);
+      onLevelClick(node);
+    },
+    [onLevelClick]
+  );
+
+  const progressGradId = `road-progress-${gradientId.replace(/:/g, "")}`;
+  const roadPalette =
+    ROAD_STYLE_PALETTES[roadStyle] ?? ROAD_STYLE_PALETTES.asphalt;
+
   return (
     <section
-      className="space-y-6 lg:col-span-6"
+      className="space-y-5 lg:col-span-6"
       aria-labelledby="learning-path-title"
     >
-      <div className="flex items-center justify-between border-b border-gray-100 pb-4 dark:border-slate-800">
-        <h2
-          id="learning-path-title"
-          className="text-xl font-black tracking-wide text-gray-900 uppercase dark:text-slate-100"
-        >
-          Chemin de Secourisme
-        </h2>
-        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-black tracking-wider text-blue-600 uppercase dark:bg-blue-950/70 dark:text-blue-300">
-          Section 1 : Les Fondamentaux
-        </span>
+      {/* En-tête du parcours */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-slate-800">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300">
+            <Compass className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2
+              id="learning-path-title"
+              className="text-lg font-black tracking-tight text-slate-900 sm:text-xl dark:text-slate-100"
+            >
+              Chemin de Secourisme
+            </h2>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {completedCount} sur {levels.length} étape
+              {levels.length > 1 ? "s" : ""} validée
+              {completedCount > 1 ? "s" : ""}
+              {levelName ? ` · Filière ${levelName}` : ""}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {layout.nodes.length > 1 && (
+            <button
+              type="button"
+              onClick={() => scrollToCurrentNode("smooth")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-xs transition-colors hover:border-blue-300 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-600 dark:hover:text-blue-300"
+            >
+              <MapPin
+                className="h-3.5 w-3.5 text-amber-500"
+                aria-hidden="true"
+              />
+              <span>Mon étape</span>
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Sinuous Alternating Layout */}
-      <div className="relative flex w-full flex-col gap-6 py-6">
-        {/* Background connecting line down the middle */}
-        <div className="absolute top-12 bottom-12 left-[48px] -z-10 w-1 -translate-x-1/2 border-l-4 border-dashed border-blue-100 md:left-1/2 dark:border-slate-800" />
+      {/* Parcours sinueux intégré directement à la page (sans cadre séparé) */}
+      <div
+        ref={stageRef}
+        style={{ height: `${layout.totalHeight}px` }}
+        className="relative mx-auto w-full max-w-[820px]"
+      >
+        {/* Décors de secteurs & illustrations en parallaxe légère */}
+        <PathScenery
+          containerRef={stageRef}
+          sectors={layout.sectors}
+          scenery={layout.scenery}
+          totalHeight={layout.totalHeight}
+          showScenery={showScenery}
+        />
 
-        {levels.map((node, index) => {
-          const IconType =
-            node.type === "quiz"
-              ? HelpCircle
-              : node.type === "snv"
-                ? Activity
-                : BookOpen;
-          const isLocked = node.status === "locked";
-          const isCurrent = node.status === "current";
-          const isCompleted = node.status === "completed";
+        {/* Route SVG sinueuse en courbes de Bézier */}
+        {layout.fullPathD && (
+          <svg
+            viewBox={`0 0 ${PATH_VIEWBOX_WIDTH} ${layout.totalHeight}`}
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient
+                id={progressGradId}
+                x1="0%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor={roadPalette.gradStart} />
+                <stop offset="65%" stopColor={roadPalette.gradMid} />
+                <stop offset="100%" stopColor={roadPalette.gradEnd} />
+              </linearGradient>
+            </defs>
 
-          const isEven = index % 2 === 0;
+            {/* Bordure extérieure / trottoir de la route */}
+            <path
+              d={layout.fullPathD}
+              fill="none"
+              strokeWidth={roadPalette.outerWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              className={roadPalette.outerClass}
+            />
 
-          return (
-            <div
-              key={node.id}
-              className={cn(
-                "flex w-full items-center gap-6 py-4 transition-all duration-300",
-                isEven ? "md:flex-row" : "md:flex-row-reverse"
-              )}
-            >
-              {/* Circle Button Side */}
-              <div className="flex shrink-0 justify-start md:w-1/2 md:justify-center">
-                <div className="relative ml-2.5 flex items-center justify-center md:ml-0">
-                  {isCurrent && (
-                    <span className="absolute -inset-3 animate-ping rounded-full border-4 border-amber-300 opacity-60 dark:border-amber-400/70" />
-                  )}
+            {/* Chaussée principale */}
+            <path
+              d={layout.fullPathD}
+              fill="none"
+              strokeWidth={roadPalette.innerWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              className={roadPalette.innerClass}
+            />
 
-                  <button
-                    onClick={() => onLevelClick(node)}
-                    className={cn(
-                      "relative flex h-24 w-24 items-center justify-center rounded-full border-b-[10px] text-white shadow-lg transition-all active:translate-y-[10px] active:border-b-0",
-                      isLocked
-                        ? "cursor-not-allowed border-gray-400 bg-gray-300 text-gray-100 shadow-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500"
-                        : `bg-gradient-to-b ${node.themeColor}`
-                    )}
-                    aria-label={`${node.title} - ${node.status}`}
-                  >
-                    {isCompleted ? (
-                      <Check className="h-10 w-10 stroke-[4]" />
-                    ) : isLocked ? (
-                      <Lock className="h-8 w-8" />
-                    ) : (
-                      <IconType className="h-10 w-10 stroke-[2.5]" />
-                    )}
-                  </button>
+            {/* Marquage central en pointillés */}
+            {roadPalette.showDash && (
+              <path
+                d={layout.fullPathD}
+                fill="none"
+                strokeWidth={roadPalette.dashWidth}
+                strokeLinecap="round"
+                strokeDasharray={roadPalette.dashArray}
+                vectorEffect="non-scaling-stroke"
+                className={roadPalette.dashClass}
+              />
+            )}
 
-                  {isCurrent && (
-                    <div className="absolute -top-7 animate-bounce rounded-full border-2 border-white bg-amber-500 px-2.5 py-1 text-[9px] font-black tracking-wider text-white uppercase shadow-md dark:border-slate-900 dark:bg-amber-400 dark:text-slate-950">
-                      JOUER !
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Description Card Side */}
-              <div className="flex-1 md:w-1/2">
-                <div
-                  className={cn(
-                    "relative w-full rounded-3xl border-2 bg-white p-5 shadow-sm transition-all hover:shadow-md dark:bg-slate-900",
-                    isCurrent
-                      ? "border-amber-400 shadow-amber-50 dark:border-amber-500/80 dark:shadow-amber-950/30"
-                      : isCompleted
-                        ? "border-emerald-200 dark:border-emerald-700/70"
-                        : "border-gray-100 opacity-75 dark:border-slate-800"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "absolute top-1/2 hidden h-4 w-4 -translate-y-2 rotate-45 border-b-2 border-l-2 border-inherit bg-white md:block dark:bg-slate-900",
-                      isEven
-                        ? "-left-2 border-t-0 border-r-0"
-                        : "-right-2 border-t-2 border-r-2 border-b-0 border-l-0"
-                    )}
+            {/* Tracé illuminé de la progression validée */}
+            {layout.completedPathD && (
+              <>
+                <motion.path
+                  d={layout.completedPathD}
+                  fill="none"
+                  stroke={`url(#${progressGradId})`}
+                  strokeWidth={roadPalette.progressWidth}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  initial={
+                    reducedMotion ? { pathLength: 1 } : { pathLength: 0 }
+                  }
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.9, ease: "easeOut" }}
+                />
+                {roadPalette.showDash && (
+                  <path
+                    d={layout.completedPathD}
+                    fill="none"
+                    stroke="rgba(255, 255, 255, 0.55)"
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeDasharray="6 14"
+                    vectorEffect="non-scaling-stroke"
                   />
+                )}
+              </>
+            )}
 
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-wider uppercase",
-                        isCompleted
-                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300"
-                          : isCurrent
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300"
-                            : "bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400"
-                      )}
-                    >
-                      {node.subtitle}
-                    </span>
-                  </div>
+            {/* Flux lumineux animé sur le tronçon menant à l'étape active */}
+            {activeSegment && !reducedMotion && (
+              <motion.path
+                d={activeSegment.d}
+                fill="none"
+                stroke="#FDE68A"
+                strokeWidth={4}
+                strokeLinecap="round"
+                strokeDasharray="6 22"
+                vectorEffect="non-scaling-stroke"
+                animate={{ strokeDashoffset: [28, 0] }}
+                transition={{
+                  duration: 1.3,
+                  repeat: Infinity,
+                  ease: "linear",
+                }}
+              />
+            )}
+          </svg>
+        )}
 
-                  <h3 className="mt-2 text-base font-black text-gray-900 md:text-lg dark:text-slate-100">
-                    {node.title}
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-slate-400">
-                    {node.description}
-                  </p>
+        {/* Compagnon Rescuy (bonhomme secouriste ou ambulance) sur la courbe */}
+        {showVehicle && layout.vehicle && (
+          <RescuyRoadVehicle
+            pose={layout.vehicle}
+            vehicleStyle={vehicleStyle}
+            celebrating={Boolean(celebratedNodeId)}
+          />
+        )}
 
-                  <div className="mt-3 flex items-center gap-1.5 border-t border-gray-50 pt-3 dark:border-slate-800">
-                    <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[9px] font-black tracking-wider text-blue-600 uppercase dark:bg-blue-950/70 dark:text-blue-300">
-                      {node.type}
-                    </span>
-                    <span className="h-1.5 w-1.5 rounded-full bg-gray-200 dark:bg-slate-700" />
-                    <span className="flex items-center gap-0.5 text-xs font-black text-yellow-600 dark:text-yellow-400">
-                      <Star className="h-3 w-3 fill-current text-yellow-500 dark:text-yellow-400" />{" "}
-                      +{node.xpReward} XP
-                    </span>
-                  </div>
-                </div>
-              </div>
+        {/* Étapes interactives positionnées sur la courbe */}
+        {layout.nodes.map((nodeLayout) => {
+          const isTargetCurrent = nodeLayout.index === layout.currentNodeIndex;
+          return (
+            <div key={nodeLayout.node.id} data-learning-node-root="true">
+              <PathNodeButton
+                layout={nodeLayout}
+                isSelected={selectedNodeId === nodeLayout.node.id}
+                isJustCompleted={celebratedNodeId === nodeLayout.node.id}
+                nextLevel={nextLevel}
+                buttonRef={
+                  isTargetCurrent
+                    ? (el) => {
+                        currentNodeButtonRef.current = el;
+                      }
+                    : undefined
+                }
+                onSelect={handleSelectNode}
+                onLaunch={handleLaunchNode}
+                onClosePopover={() => setSelectedNodeId(null)}
+                onLockedAttempt={handleLockedAttempt}
+              />
             </div>
           );
         })}
       </div>
+
+      {/* Bouton flottant de recentrage lorsque l'étape active sort du viewport */}
+      <AnimatePresence>
+        {showJumpButton && (
+          <motion.div
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            className="fixed right-5 bottom-6 z-40"
+          >
+            <button
+              type="button"
+              onClick={() => scrollToCurrentNode("smooth")}
+              className="flex items-center gap-2 rounded-full border-b-4 border-blue-800 bg-blue-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg transition-transform hover:bg-blue-500 active:translate-y-0.5 active:border-b-0 dark:border-blue-950 dark:bg-blue-600"
+            >
+              <Sparkles className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              <span>Revenir à mon étape</span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
