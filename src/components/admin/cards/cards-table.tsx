@@ -24,6 +24,7 @@ import { MoreHorizontal, Edit, Trash, Search, Pencil } from "lucide-react";
 import { useTransition } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArchivedBadge } from "@/components/admin/archived-badge";
+import { MarkdownContent } from "@/components/markdown-content";
 import { BulkActionsBar } from "@/components/admin/bulk-actions-bar";
 import type { BulkContentAction } from "@/lib/content-archive";
 import {
@@ -266,7 +267,11 @@ export function CardsTable({
                   <TableCell className="max-w-[400px] min-w-[260px]">
                     {card.info ? (
                       <div className="line-clamp-2 whitespace-normal">
-                        {card.info}
+                        <MarkdownContent
+                          content={card.info}
+                          inline
+                          className="[&_strong]:font-semibold"
+                        />
                       </div>
                     ) : (
                       <span className="text-xs font-semibold text-red-600">

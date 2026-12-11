@@ -239,3 +239,34 @@
     @apply italic;
   }
 }
+
+/* Compact markdown styling for memo cards and flashcards */
+.prose-card {
+  p {
+    @apply mb-2 last:mb-0;
+  }
+  ul {
+    @apply my-1.5 list-disc space-y-1.5 pl-5 text-left;
+  }
+  ol {
+    @apply my-1.5 list-decimal space-y-1.5 pl-5 text-left;
+  }
+  li {
+    @apply leading-relaxed;
+    p {
+      @apply mb-0 inline;
+    }
+  }
+  strong {
+    @apply font-extrabold;
+  }
+  em {
+    @apply italic;
+  }
+  code {
+    @apply rounded bg-black/5 px-1 py-0.5 font-mono text-[0.9em] dark:bg-white/10;
+  }
+  a {
+    @apply underline decoration-dotted hover:opacity-80;
+  }
+}

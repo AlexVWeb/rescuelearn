@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MarkdownContent } from "@/components/markdown-content";
 import {
   openReferencielPdf,
   pageFromReference,
@@ -51,7 +52,10 @@ export function LearningCard({
         </div>
 
         <div className="mt-4">
-          <p className="text-sm text-gray-600">{info}</p>
+          <MarkdownContent
+            content={info}
+            className="prose-card text-sm leading-relaxed text-gray-600 [&_strong]:text-gray-900"
+          />
         </div>
 
         {reference && (

@@ -20,7 +20,7 @@ import {
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { marked } from "marked";
+import { MarkdownContent } from "@/components/markdown-content";
 import { PlaySessionExercise } from "@/types/progression";
 import { VideoExercise } from "./video-exercise";
 import { QuestionReferenceLink } from "@/components/question-reference-link";
@@ -198,12 +198,6 @@ export default function PlaySessionClient({
     }
   };
 
-  const renderMarkdown = (md: string) => {
-    if (!md) return null;
-    const rawHtml = marked.parse(md, { async: false }) as string;
-    return <div dangerouslySetInnerHTML={{ __html: rawHtml }} />;
-  };
-
   if (isGameOver) {
     return (
       <div className="mx-auto flex min-h-[85vh] max-w-md flex-col items-center justify-center space-y-6 p-6 text-center">
@@ -335,7 +329,7 @@ export default function PlaySessionClient({
               {currentExercise.courseTitle}
             </h2>
             <div className="prose max-w-none rounded-3xl border bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              {renderMarkdown(currentExercise.courseContent || "")}
+              <MarkdownContent content={currentExercise.courseContent || ""} />
             </div>
           </div>
         )}
@@ -393,7 +387,12 @@ export default function PlaySessionClient({
               <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-xs leading-relaxed text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-100">
                 {feedback.explanation && (
                   <p>
-                    <strong>💡 Explication :</strong> {feedback.explanation}
+                    <strong>💡 Explication :</strong>{" "}
+                    <MarkdownContent
+                      content={feedback.explanation}
+                      inline
+                      className="[&_strong]:font-extrabold"
+                    />
                   </p>
                 )}
                 {feedback.reference && (
@@ -427,7 +426,7 @@ export default function PlaySessionClient({
         {currentExercise.type === "FLASHCARD" && (
           <div className="animate-fade-in flex flex-col items-center justify-center space-y-6">
             <div
-              className="h-64 w-full max-w-sm cursor-pointer [perspective:1000px]"
+              className="h-72 w-full max-w-sm cursor-pointer [perspective:1000px]"
               onClick={() => {
                 setIsCardFlipped(!isCardFlipped);
                 playSound("click");
@@ -459,9 +458,14 @@ export default function PlaySessionClient({
                   <span className="self-start rounded-full bg-purple-100 px-3 py-1 text-[10px] font-black tracking-widest text-purple-700 uppercase dark:bg-purple-900/80 dark:text-purple-200">
                     EXPLICATION
                   </span>
-                  <p className="max-h-36 overflow-y-auto text-center text-sm font-bold text-purple-950 dark:text-purple-100">
-                    {currentExercise.flashcard?.info}
-                  </p>
+                  <div className="my-2 min-h-0 flex-1 overflow-y-auto px-1">
+                    <div className="flex min-h-full flex-col justify-center">
+                      <MarkdownContent
+                        content={currentExercise.flashcard?.info || ""}
+                        className="prose-card text-center text-sm leading-relaxed font-medium text-purple-950 dark:text-purple-100"
+                      />
+                    </div>
+                  </div>
                   {currentExercise.flashcard?.pdfUrl ? (
                     <button
                       type="button"

@@ -11,6 +11,7 @@ import {
   openReferencielPdf,
   pageFromReference,
 } from "@/lib/open-referenciel-pdf";
+import { MarkdownContent } from "@/components/markdown-content";
 
 export function LearningBar() {
   const [cards, setCards] = useState<ApiLearningCard[]>([]);
@@ -99,7 +100,13 @@ export function LearningBar() {
                     {currentCard.niveau}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-gray-600">{currentCard.info}</p>
+                <p className="mt-1 text-sm text-gray-600">
+                  <MarkdownContent
+                    content={currentCard.info}
+                    inline
+                    className="[&_strong]:font-semibold [&_strong]:text-gray-900"
+                  />
+                </p>
                 <p
                   className={
                     currentCard.pdfUrl

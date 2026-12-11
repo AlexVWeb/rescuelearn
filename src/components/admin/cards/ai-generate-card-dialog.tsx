@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { MarkdownContent } from "@/components/markdown-content";
 import { generateLearningCardsWithAiAction } from "@/app/actions/ai-learning-card-actions";
 import { bulkCreateLearningCardsAction } from "@/app/actions/learning-card-actions";
 import { getReferencielAnalysisAction } from "@/app/actions/referenciel-topic-actions";
@@ -493,9 +494,10 @@ export function AiGenerateCardDialog({
                           {card.niveau}
                         </span>
                       </div>
-                      <p className="text-xs leading-relaxed text-gray-600">
-                        {card.info}
-                      </p>
+                      <MarkdownContent
+                        content={card.info}
+                        className="prose-card text-xs leading-relaxed text-gray-600 [&_strong]:text-gray-900"
+                      />
                       <div className="pt-1 text-[10px] font-medium text-gray-400">
                         Source : {card.reference}
                       </div>

@@ -10,6 +10,20 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "rendu-markdown-cartes-memo",
+    title: "Mise en Forme des Cartes Mémo et Flashcards",
+    description:
+      "Le texte mis en forme (gras, italique et listes numérotées) est désormais correctement affiché sur l'ensemble des cartes mémo et flashcards pour une mémorisation plus lisible.",
+    date: "2026-12-11",
+    status: "completed",
+    category: "bugfix",
+    details: [
+      "Interprétation du formatage Markdown (gras, italique, listes) sur les flashcards des parcours de progression et dans la bibliothèque de cartes mémo.",
+      "Mise en liste automatique des étapes numérotées sur une même ligne (1., 2., 3.) pour améliorer la lisibilité des conduites à tenir.",
+      "Rendu sécurisé sans injection HTML brute sur les micro-cours, flashcards et explications de quiz.",
+    ],
+  },
+  {
     id: "quiz-multijoueur-animer-session",
     title: "Quiz Multijoueur Intégré à la Phase « Animer »",
     description:
