@@ -6,6 +6,11 @@ import {
   type IdFor,
 } from "@/lib/progression/mini-games";
 
+import {
+  NODE_COLOR_CLASSES,
+  parseNodeColor,
+} from "@/lib/progression/path-config";
+
 // Mise en forme côté joueur : statut des nœuds, couleurs et exercices
 // envoyés au client (sans les réponses).
 
@@ -71,6 +76,17 @@ export function resolvePlayerLevel<
 
 export function themeColorForIndex(index: number): string {
   return THEME_COLORS[index % THEME_COLORS.length];
+}
+
+export function themeColorForNode(
+  color: string | null | undefined,
+  index: number
+): string {
+  const parsed = parseNodeColor(color);
+  if (parsed) {
+    return NODE_COLOR_CLASSES[parsed];
+  }
+  return themeColorForIndex(index);
 }
 
 // Un nœud est jouable si c'est le premier ou si le précédent est terminé
