@@ -10,6 +10,21 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "chemin-sinueux-gamifie-progresser",
+    title: "Nouveau Parcours Sinueux et Animé sur l'Espace Joueur",
+    description:
+      "Le chemin de progression devient une véritable route d'intervention sinueuse et interactive, accompagnée de Rescuy, de secteurs thématiques secourisme et de célébrations à chaque étape validée.",
+    date: "2026-12-11",
+    status: "completed",
+    category: "improvement",
+    details: [
+      "Tracé sinueux en courbes fluides qui s'illumine au fil de votre progression, avec flux animé vers l'étape en cours.",
+      "Secteurs thématiques, icônes de secourisme dédiées et décors vectoriels en parallaxe douce adaptés au mode clair et sombre.",
+      "Médaillons 3D interactifs avec aperçu en bulle au clic, épreuve finale mise en valeur et secousse tactile sur les étapes verrouillées.",
+      "Compagnon Rescuy (secouriste à pied ou ambulance selon le niveau) positionné le long de la route, recentrage rapide « Mon étape » et célébration par confettis au retour d'une leçon réussie.",
+    ],
+  },
+  {
     id: "rendu-markdown-cartes-memo",
     title: "Mise en Forme des Cartes Mémo et Flashcards",
     description:
