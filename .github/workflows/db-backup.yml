@@ -1,0 +1,58 @@
+# Sauvegarde quotidienne chiffrée de la base de prod vers Cloudflare R2.
+# Doc : docs/db-backup.md
+#
+# Repo public : les logs sont visibles par tous. Le dump n'est jamais publié
+# comme artefact et n'existe en clair que sur le runner, le temps du job.
+name: db-backup
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # 03:00 UTC chaque jour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # Les forks n'ont pas les secrets : ne tourne que sur le repo d'origine.
+    if: github.repository == 'AlexVWeb/rescuelearn'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Masquer l'hôte de la base dans les logs
+        env:
+          DB_URL: ${{ secrets.PROD_DB_URL }}
+        run: |
+          host=$(printf '%s' "$DB_URL" | sed -E 's#^[^@]*@([^:/?]+).*#\1#')
+          user=$(printf '%s' "$DB_URL" | sed -E 's#^[^:]*://([^:@]+).*#\1#')
+          echo "::add-mask::$host"
+          echo "::add-mask::$user"
+
+      - name: Installer pg_dump 17 et age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Sauvegarder
+        env:
+          DB_URL: ${{ secrets.PROD_DB_URL }}
+          AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+          R2_ENDPOINT: ${{ secrets.BACKUP_R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          OUTPUT_DIR: ${{ runner.temp }}
+          REQUIRE_UPLOAD: "1"
+        run: |
+          pg_dump --version
+          bash scripts/db-backup.sh
