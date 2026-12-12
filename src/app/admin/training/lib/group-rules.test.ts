@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
   getMaxPerGroup,
+  getSupervisionRequirement,
+  countDistinctStaff,
+  formatSupervisionSummary,
+  checkSupervisionRatio,
   requiredGroupCount,
   defaultGroupCount,
   groupName,
@@ -21,10 +25,172 @@ describe("getMaxPerGroup", () => {
   });
 });
 
+describe("getSupervisionRequirement (Arrêté du 15 juin 2024)", () => {
+  it("PSE initiale : 6-12 -> 1 RP + 1 formateur (total 2), 13-18 -> 1 RP + 2 formateurs (total 3)", () => {
+    for (const n of [6, 10, 12]) {
+      expect(getSupervisionRequirement("PSE1", n, false)).toMatchObject({
+        responsablePedagogiqueRequired: 1,
+        additionalFormateursRequired: 1,
+        totalStaffRequired: 2,
+      });
+    }
+    for (const n of [13, 15, 18]) {
+      expect(getSupervisionRequirement("PSE2", n, false)).toMatchObject({
+        responsablePedagogiqueRequired: 1,
+        additionalFormateursRequired: 2,
+        totalStaffRequired: 3,
+      });
+    }
+  });
+
+  it("PSE continue (FC) : 6-12 -> 1 RP + 0 formateur (total 1), 13-18 -> 1 RP + 1 formateur (total 2)", () => {
+    for (const n of [6, 9, 12]) {
+      expect(getSupervisionRequirement("PSE1", n, true)).toMatchObject({
+        responsablePedagogiqueRequired: 1,
+        additionalFormateursRequired: 0,
+        totalStaffRequired: 1,
+      });
+    }
+    for (const n of [13, 16, 18]) {
+      expect(getSupervisionRequirement("PSE2", n, true)).toMatchObject({
+        responsablePedagogiqueRequired: 1,
+        additionalFormateursRequired: 1,
+        totalStaffRequired: 2,
+      });
+    }
+  });
+
+  it("PSC : 10 apprenants max par formateur", () => {
+    expect(getSupervisionRequirement("PSC", 10)).toMatchObject({
+      totalStaffRequired: 1,
+      responsablePedagogiqueRequired: 0,
+    });
+    expect(getSupervisionRequirement("PSC", 11)).toMatchObject({
+      totalStaffRequired: 2,
+    });
+  });
+
+  it("retourne null pour 0 apprenant ou type sans règle", () => {
+    expect(getSupervisionRequirement("PSE1", 0)).toBeNull();
+    expect(getSupervisionRequirement("SST", 12)).toBeNull();
+  });
+});
+
+describe("countDistinctStaff", () => {
+  it("ne double-compte pas le responsable pédagogique déjà présent dans les formateurs", () => {
+    expect(countDistinctStaff(["f1", "f2"], "f1")).toBe(2);
+    expect(countDistinctStaff(["f1", "f2"], "rp-1")).toBe(3);
+    expect(countDistinctStaff(["f1"], null)).toBe(1);
+  });
+});
+
+describe("checkSupervisionRatio", () => {
+  it("valide les 4 paliers réglementaires PSE sans alerte", () => {
+    // Initiale 6-12 : 1 RP + 1 formateur = 2
+    expect(
+      checkSupervisionRatio({
+        type: "PSE1",
+        isFC: false,
+        traineeCount: 10,
+        formateurIds: ["f1", "f2"],
+        responsablePedagogiqueId: "f1",
+      })
+    ).toEqual([]);
+
+    // Initiale 13-18 : 1 RP + 2 formateurs = 3
+    expect(
+      checkSupervisionRatio({
+        type: "PSE1",
+        isFC: false,
+        traineeCount: 16,
+        formateurIds: ["f1", "f2", "f3"],
+        responsablePedagogiqueId: "f1",
+      })
+    ).toEqual([]);
+
+    // Continue 6-12 : 1 RP seul = 1
+    expect(
+      checkSupervisionRatio({
+        type: "PSE2",
+        isFC: true,
+        traineeCount: 12,
+        formateurIds: ["f1"],
+        responsablePedagogiqueId: "f1",
+      })
+    ).toEqual([]);
+
+    // Continue 13-18 : 1 RP + 1 formateur = 2
+    expect(
+      checkSupervisionRatio({
+        type: "PSE2",
+        isFC: true,
+        traineeCount: 15,
+        formateurIds: ["f1", "f2"],
+        responsablePedagogiqueId: "f1",
+      })
+    ).toEqual([]);
+  });
+
+  it("signale encadrement insuffisant, RP manquant, effectif < 6 et effectif > 18 en PSE", () => {
+    const initUnder = checkSupervisionRatio({
+      type: "PSE1",
+      isFC: false,
+      traineeCount: 10,
+      formateurIds: ["f1"],
+      responsablePedagogiqueId: null,
+    });
+    expect(initUnder.map((w) => w.code)).toContain(
+      "missing_responsable_pedagogique"
+    );
+    expect(initUnder.map((w) => w.code)).toContain("not_enough_formateurs");
+
+    const init13With2 = checkSupervisionRatio({
+      type: "PSE1",
+      isFC: false,
+      traineeCount: 13,
+      formateurIds: ["f1", "f2"],
+      responsablePedagogiqueId: "f1",
+    });
+    expect(init13With2.map((w) => w.code)).toEqual(["not_enough_formateurs"]);
+
+    const belowMin = checkSupervisionRatio({
+      type: "PSE1",
+      isFC: true,
+      traineeCount: 4,
+      formateurIds: ["f1"],
+      responsablePedagogiqueId: "f1",
+    });
+    expect(belowMin.map((w) => w.code)).toEqual(["below_min_trainees"]);
+
+    const overMax = checkSupervisionRatio({
+      type: "PSE2",
+      isFC: false,
+      traineeCount: 19,
+      formateurIds: ["f1", "f2", "f3", "f4"],
+      responsablePedagogiqueId: "f1",
+    });
+    expect(overMax.map((w) => w.code)).toEqual(["over_max_trainees"]);
+  });
+
+  it("formate un résumé lisible", () => {
+    expect(formatSupervisionSummary("PSE1", 15, false)).toContain(
+      "3 encadrants minimum"
+    );
+    expect(formatSupervisionSummary("PSE1", 10, true)).toContain(
+      "1 encadrant minimum"
+    );
+    expect(formatSupervisionSummary("PSC", 12, false)).toContain(
+      "2 formateurs minimum"
+    );
+  });
+});
+
 describe("requiredGroupCount", () => {
-  it("arrondit au supérieur", () => {
-    expect(requiredGroupCount("PSE1", 24)).toBe(2);
-    expect(requiredGroupCount("PSE1", 25)).toBe(3);
+  it("applique les paliers PSE initiale / continue et PSC", () => {
+    expect(requiredGroupCount("PSE1", 10, false)).toBe(2);
+    expect(requiredGroupCount("PSE1", 15, false)).toBe(3);
+    expect(requiredGroupCount("PSE1", 10, true)).toBe(1);
+    expect(requiredGroupCount("PSE1", 15, true)).toBe(2);
     expect(requiredGroupCount("PSC", 11)).toBe(2);
   });
   it("0 apprenant → 0 groupe", () => {
@@ -37,8 +203,8 @@ describe("requiredGroupCount", () => {
 
 describe("defaultGroupCount", () => {
   it("prend le max entre formateurs et groupes requis", () => {
-    expect(defaultGroupCount("PSE1", 24, 3)).toBe(3);
-    expect(defaultGroupCount("PSE1", 30, 2)).toBe(3);
+    expect(defaultGroupCount("PSE1", 12, 3, false)).toBe(3);
+    expect(defaultGroupCount("PSE1", 16, 2, false)).toBe(3);
   });
   it("au moins 1", () => {
     expect(defaultGroupCount("SST", 0, 0)).toBe(1);
@@ -72,12 +238,15 @@ describe("checkGroups", () => {
     traineeCount,
   });
 
-  it("aucune alerte si conforme", () => {
+  it("aucune alerte si conforme (PSE1 initiale 12 apprenants, 2 encadrants + RP)", () => {
     expect(
       checkGroups({
         type: "PSE1",
-        groups: [group("a", 12, "f1"), group("b", 10, "f2")],
+        isFC: false,
+        groups: [group("a", 6, "f1"), group("b", 6, "f2")],
         formateurCount: 2,
+        formateurIds: ["f1", "f2"],
+        responsablePedagogiqueId: "f1",
         unassignedCount: 0,
       })
     ).toEqual([]);
@@ -118,8 +287,11 @@ describe("checkGroups", () => {
   it("signale un manque de formateurs au regard du ratio", () => {
     const warnings = checkGroups({
       type: "PSE1",
+      isFC: false,
       groups: [group("a", 13, "f1")],
       formateurCount: 1,
+      formateurIds: ["f1"],
+      responsablePedagogiqueId: "f1",
       unassignedCount: 0,
     });
     expect(warnings.map((w) => w.code)).toContain("not_enough_formateurs");
@@ -128,8 +300,11 @@ describe("checkGroups", () => {
   it("signale les apprenants non affectés quand des groupes existent", () => {
     const warnings = checkGroups({
       type: "PSE1",
+      isFC: true,
       groups: [group("a", 5, "f1")],
       formateurCount: 1,
+      formateurIds: ["f1"],
+      responsablePedagogiqueId: "f1",
       unassignedCount: 3,
     });
     expect(warnings.map((w) => w.code)).toContain("unassigned");
@@ -196,7 +371,6 @@ describe("buildGroups", () => {
       count: 2,
       strategy: "mixAges",
     });
-    // tri : i2(18) i4(22) i3(30) i1(40) i5(null) → A,B,B,A,A
     expect(groups[0].inscriptionIds).toEqual(["i2", "i1", "i5"]);
     expect(groups[1].inscriptionIds).toEqual(["i4", "i3"]);
   });

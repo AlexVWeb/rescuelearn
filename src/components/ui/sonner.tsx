@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -10,12 +11,34 @@ import {
 import { useTheme } from "next-themes";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
+function subscribePlayerTheme(callback: () => void) {
+  if (typeof document === "undefined") return () => {};
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-player-theme"],
+  });
+  return () => observer.disconnect();
+}
+
+function getPlayerThemeSnapshot(): ToasterProps["theme"] | null {
+  if (typeof document === "undefined") return null;
+  const value = document.documentElement.dataset.playerTheme;
+  return value === "dark" || value === "light" ? value : null;
+}
+
 const Toaster = ({ ...props }: ToasterProps) => {
   const { theme = "system" } = useTheme();
+  const playerTheme = useSyncExternalStore(
+    subscribePlayerTheme,
+    getPlayerThemeSnapshot,
+    () => null
+  );
+  const resolvedTheme = (playerTheme ?? theme) as ToasterProps["theme"];
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={resolvedTheme}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

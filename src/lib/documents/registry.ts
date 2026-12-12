@@ -1,36 +1,30 @@
 import { federationLabel, type Federation } from "./federations";
 
-// Documents de session disponibles selon la fédération de l'organisme.
+// Documents de session disponibles et variantes officielles par fédération.
 // Partagé client / serveur : aucune dépendance serveur ici.
 
 export type DocumentKey =
   "pv" | "emargement" | "fise" | "fiche-formative" | "attestation";
 
-const DOCUMENT_LABELS: Record<DocumentKey, string> = {
-  pv: "PV de formation",
-  emargement: "Feuille d'émargement",
-  fise: "FISE",
-  "fiche-formative": "Fiche d'évaluation formative",
-  attestation: "Attestation de fin de formation",
-};
-
-/** Documents génériques, valables quelle que soit la fédération. */
-const COMMON_DOCUMENTS: DocumentKey[] = [
+/** Tous les documents générables, disponibles pour chaque organisme (standard + Builder). */
+const ALL_DOCUMENTS: readonly DocumentKey[] = [
+  "pv",
   "emargement",
   "fise",
   "fiche-formative",
   "attestation",
 ];
 
-/** Modèles propres à une fédération, fournis par celle-ci. */
-const FEDERATION_DOCUMENTS: Partial<Record<Federation, DocumentKey[]>> = {
-  CROIX_BLANCHE: ["pv"],
+/**
+ * Variantes réglementaires officielles déjà intégrées par fédération.
+ * Les organismes d'autres fédérations bénéficient des modèles standards
+ * personnalisables via le Document Builder.
+ */
+const FEDERATION_OFFICIAL_VARIANTS: Partial<
+  Record<Federation, readonly DocumentKey[]>
+> = {
+  CROIX_BLANCHE: ["pv", "fise"],
 };
-
-/** Documents qu'une fédération fournit en propre (union de toutes). */
-export const FEDERATION_SPECIFIC: DocumentKey[] = [
-  ...new Set(Object.values(FEDERATION_DOCUMENTS).flat()),
-];
 
 /** Champs de l'organisme utiles à la génération des documents. */
 export type DocumentOrganisme = {
@@ -44,25 +38,28 @@ export type DocumentOrganisme = {
 export const TEMPLATE_REQUEST_EMAIL = "contact@rescuelearn.fr";
 export const TEMPLATE_DELIVERY_DAYS = 5;
 
+/**
+ * Retourne les documents disponibles pour un organisme.
+ * Tous les documents standards sont accessibles quelle que soit la fédération.
+ */
 export function availableDocuments(
-  federation: Federation | null
+  _federation?: Federation | null
 ): DocumentKey[] {
-  const own = federation ? (FEDERATION_DOCUMENTS[federation] ?? []) : [];
-  return [...own, ...COMMON_DOCUMENTS];
+  return [...ALL_DOCUMENTS];
 }
 
-export function missingFederationDocuments(
-  federation: Federation | null
+/**
+ * Indique si la fédération dispose d'une variante officielle dédiée intégrée
+ * (globalement ou pour un document spécifique).
+ */
+export function hasOfficialFederationVariant(
+  federation: Federation | null,
+  document?: DocumentKey
 ): boolean {
-  return !federation || !FEDERATION_DOCUMENTS[federation]?.length;
-}
-
-/** Libellés des documents de fédération que l'organisme n'a pas encore. */
-export function missingDocumentLabels(federation: Federation | null): string[] {
-  const own = new Set(availableDocuments(federation));
-  return FEDERATION_SPECIFIC.filter((key) => !own.has(key)).map(
-    (key) => DOCUMENT_LABELS[key]
-  );
+  if (!federation) return false;
+  const variants = FEDERATION_OFFICIAL_VARIANTS[federation];
+  if (!variants || variants.length === 0) return false;
+  return document ? variants.includes(document) : true;
 }
 
 /**
@@ -82,27 +79,24 @@ export function documentHeaderLines(
   );
 }
 
-/** Lien mailto pré-rempli pour transmettre ses modèles à l'équipe. */
+/** Lien mailto pré-rempli pour transmettre une trame officielle de fédération. */
 export function buildTemplateRequestMailto(
   organisme: Omit<DocumentOrganisme, "documentHeader">
 ): string {
   const federation =
     federationLabel(organisme.federation, organisme.federationName) ??
     "Fédération non renseignée";
-  const subject = `Modèles de documents – ${federation} – ${organisme.name}`;
+  const subject = `Trame officielle – ${federation} – ${organisme.name}`;
   const body = [
     "Bonjour,",
     "",
-    "Voici nos modèles de documents pour permettre leur génération dans RescueLearn.",
+    "Nous souhaitons intégrer la trame réglementaire officielle de notre fédération dans RescueLearn.",
     "",
     `Organisme : ${organisme.name}`,
     `Fédération : ${federation}`,
     `Ville : ${organisme.city?.trim() || "—"}`,
     "",
-    "Documents attendus :",
-    ...missingDocumentLabels(organisme.federation).map((label) => `- ${label}`),
-    "",
-    "Joignez vos modèles (PDF, DOCX) à ce mail.",
+    "Joignez vos modèles officiels (PDF, DOCX) à ce mail.",
   ].join("\n");
   return `mailto:${TEMPLATE_REQUEST_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

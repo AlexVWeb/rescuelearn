@@ -37,7 +37,7 @@ export function PinDialog({ pin, slot }: PinDialogProps) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-center">
-            Émargement Stagiaire
+            Émargement par code PIN
           </DialogTitle>
         </DialogHeader>
         <div className="flex flex-col items-center space-y-6 py-4">

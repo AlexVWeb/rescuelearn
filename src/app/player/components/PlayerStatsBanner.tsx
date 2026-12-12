@@ -54,7 +54,7 @@ export function PlayerStatsBanner({
 }: PlayerStatsBannerProps) {
   return (
     <section
-      className="mb-8 flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-white shadow-xl md:p-8"
+      className="mb-8 flex flex-wrap items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-white shadow-xl md:p-8 dark:border dark:border-blue-500/25 dark:from-blue-700 dark:to-indigo-900 dark:shadow-blue-950/40"
       aria-label="Statistiques principales"
     >
       <div className="flex min-w-0 items-center gap-4">
@@ -104,7 +104,7 @@ export function PlayerStatsBanner({
         </div>
 
         <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/10 px-4 py-2.5 backdrop-blur-sm">
-          <Heart className="h-5 w-5 fill-current text-red-500" />
+          <Heart className="h-5 w-5 fill-current text-red-500 dark:text-rose-400" />
           <span className="text-sm font-black">{hearts} VIES</span>
         </div>
 

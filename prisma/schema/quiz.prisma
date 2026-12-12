@@ -58,6 +58,19 @@ enum QuizStatus {
   PUBLISHED
 }
 
+// Objectif pédagogique d'une session de quiz en formation
+enum QuizSessionPurpose {
+  POSITIONING // Positionnement initial (diagnostic d'entrée)
+  REVISION    // Révision / point d'étape en cours de formation
+  EVALUATION  // Évaluation formative / bilan de fin de session
+}
+
+// Mode d'avancement des questions
+enum QuizPacingMode {
+  HOST_CONTROLLED // Piloté par le formateur (révélation puis question suivante)
+  AUTO            // Enchaînement automatique (comportement public V1)
+}
+
 // Session de jeu multijoueurs
 model QuizSession {
   id                       String            @id @default(uuid())
@@ -77,6 +90,25 @@ model QuizSession {
   host              User?            @relation(fields: [hostId], references: [id])
   trainingSessionId String? // Lien avec une session de formation RescueLearn
   trainingSession   TrainingSession? @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+
+  // Intégration Phase « Animer » & supervision formateur
+  purpose                   QuizSessionPurpose?
+  label                     String?
+  groupId                   String?
+  group                     TrainingGroup?      @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  pacingMode                QuizPacingMode      @default(AUTO)
+  currentQuestionRevealedAt DateTime?
+  pausedAt                  DateTime?
+  pausedRemainingMs         Int?
+  startedAt                 DateTime?
+  finishedAt                DateTime?
+  showLeaderboardToTrainees Boolean             @default(true)
+  anonymousProjection       Boolean             @default(true)
+
+  @@index([trainingSessionId, createdAt])
+  @@index([hostId])
+  @@index([groupId])
+  @@index([status, updatedAt])
 }
 
 enum QuizSessionStatus {
@@ -88,7 +120,7 @@ enum QuizSessionStatus {
 // Participant invité (sans compte obligatoire)
 model QuizParticipant {
   id        String       @id @default(uuid()) // Identifiant unique stocké localement sur le navigateur du joueur
-  nickname  String // Pseudo saisi
+  nickname  String // Pseudo saisi (ou Prénom I. en formation)
   sessionId String
   session   QuizSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   score     Int          @default(0)
@@ -100,6 +132,8 @@ model QuizParticipant {
   trainee   Trainee? @relation(fields: [traineeId], references: [id], onDelete: SetNull)
 
   @@unique([sessionId, nickname]) // Empêche les doublons de pseudo dans une même session
+  @@unique([sessionId, traineeId]) // Idempotence stagiaire (autorise plusieurs NULL en Postgres)
+  @@index([traineeId])
 }
 
 // Réponses soumises par les participants (pour calculer le score)
@@ -114,6 +148,7 @@ model QuizAnswer {
   answeredAt    DateTime        @default(now())
 
   @@unique([participantId, questionId])
+  @@index([questionId])
 }
 
 model DailyQuestionAnswer {

@@ -164,20 +164,22 @@ export function VideoExercise({
 
   return (
     <div className="animate-fade-in space-y-4">
-      <div className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-3 text-rose-800">
-        <PlayCircle className="h-5 w-5 text-rose-600" />
+      <div className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-3 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200">
+        <PlayCircle className="h-5 w-5 text-rose-600 dark:text-rose-400" />
         <span className="text-xs font-black tracking-wider uppercase">
           Vidéo
         </span>
         {completed && (
-          <span className="ml-auto flex items-center gap-1 text-xs font-bold text-emerald-700">
+          <span className="ml-auto flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="h-4 w-4" /> Déjà vue
           </span>
         )}
       </div>
 
       {video.title && (
-        <h2 className="text-2xl font-black text-gray-900">{video.title}</h2>
+        <h2 className="text-2xl font-black text-gray-900 dark:text-slate-100">
+          {video.title}
+        </h2>
       )}
 
       <div className="relative">
@@ -196,7 +198,7 @@ export function VideoExercise({
 
       {!completed && (
         <div className="space-y-1.5">
-          <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+          <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-slate-800">
             <div
               style={{ width: `${progress}%` }}
               className="h-full rounded-full bg-rose-500 transition-all duration-500"

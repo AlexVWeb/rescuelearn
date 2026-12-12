@@ -33,6 +33,12 @@ const mockPrisma = vi.hoisted(() => ({
     update: vi.fn(),
     findFirst: vi.fn(),
   },
+  formateurEmargement: {
+    upsert: vi.fn(),
+    updateMany: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+  },
   rateLimit: {
     findUnique: vi.fn(),
     upsert: vi.fn(),
@@ -75,6 +81,8 @@ beforeEach(() => {
     Array.isArray(ops) ? Promise.all(ops) : ops
   );
   mockPrisma.emargement.upsert.mockResolvedValue({});
+  mockPrisma.formateurEmargement.upsert.mockResolvedValue({});
+  mockPrisma.formateurEmargement.findMany.mockResolvedValue([]);
   mockPrisma.rateLimit.findUnique.mockResolvedValue(null);
 });
 
@@ -571,16 +579,24 @@ describe("getTraineesByPinNameAndDob", () => {
     expect(result[0]).not.toHaveProperty("dateOfBirth");
   });
 
-  it("compte l'échec par PIN et préfixe si la date est fausse", async () => {
+  it("compte l'échec par PIN et identifiants correspondants si la date est fausse (#7)", async () => {
     mockPrisma.emargement.findMany.mockResolvedValue([alice, marc, julie]);
     await expect(
       getTraineesByPinNameAndDob("123456", "mar", "2000-01-01")
     ).rejects.toThrow("Date de naissance incorrecte.");
     expect(mockPrisma.rateLimit.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { key: "validation:dob:123456:mar" },
+        where: { key: "validation:dob:123456:em-2,em-3" },
       })
     );
+  });
+
+  it("refuse la vérification par date de naissance si le préfixe n'est pas ambigu (#7)", async () => {
+    mockPrisma.emargement.findMany.mockResolvedValue([alice, marc]);
+    await expect(
+      getTraineesByPinNameAndDob("123456", "evr", "1990-01-01")
+    ).rejects.toThrow("Vérification par date de naissance non requise.");
+    expect(mockPrisma.rateLimit.upsert).not.toHaveBeenCalled();
   });
 });
 

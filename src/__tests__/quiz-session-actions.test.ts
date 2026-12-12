@@ -463,4 +463,54 @@ describe("quiz-session-actions", () => {
       expect(result).toEqual({ success: true, isSaturated: false });
     });
   });
+
+  describe("isolation vis-à-vis des quiz de formation (trainingSessionId)", () => {
+    it("filtre sur trainingSessionId: null pour join, state et leaderboard", async () => {
+      mockPrisma.quizSession.findFirst.mockResolvedValue(null);
+      await joinQuizSessionAction("AB12", "Intruder");
+      expect(mockPrisma.quizSession.findFirst).toHaveBeenCalledWith({
+        where: { code: "AB12", status: "LOBBY", trainingSessionId: null },
+      });
+
+      await getQuizSessionStateAction("AB12");
+      expect(mockPrisma.quizSession.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { code: "AB12", trainingSessionId: null },
+        })
+      );
+
+      mockPrisma.quizParticipant.findMany.mockResolvedValue([]);
+      await getLeaderboardAction("qs-training");
+      expect(mockPrisma.quizParticipant.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            sessionId: "qs-training",
+            session: { trainingSessionId: null },
+          },
+        })
+      );
+    });
+
+    it("refuse start, submitAnswer et next sur un quiz lié à une formation", async () => {
+      mockPrisma.quizSession.findUnique.mockResolvedValue({
+        id: "qs-training",
+        status: "LOBBY",
+        trainingSessionId: "ts-1",
+        quiz: { timePerQuestion: 30, questions: [{ id: 1 }] },
+      });
+      expect((await startQuizSessionAction("qs-training")).success).toBe(false);
+
+      mockPrisma.quizSession.findUnique.mockResolvedValue({
+        id: "qs-training",
+        status: "IN_PROGRESS",
+        currentQuestionId: 1,
+        trainingSessionId: "ts-1",
+        quiz: { timePerQuestion: 30, questions: [{ id: 1 }, { id: 2 }] },
+      });
+      expect(
+        (await submitAnswerAction("qs-training", "p1", 1, 10)).success
+      ).toBe(false);
+      expect((await nextQuestionAction("qs-training")).success).toBe(false);
+    });
+  });
 });

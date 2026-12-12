@@ -30,6 +30,17 @@ describe("resolveModules", () => {
     const modules = resolveModules([
       { module: "obsolete", available: true, enabled: true },
     ]);
-    expect(modules.map((m) => m.key)).toEqual(["evaluation"]);
+    expect(modules.map((m) => m.key)).toEqual(["evaluation", "quiz"]);
+  });
+
+  it("expose le module quiz désactivé par défaut", () => {
+    const modules = resolveModules([]);
+    const quiz = modules.find((m) => m.key === "quiz");
+    expect(quiz).toMatchObject({
+      key: "quiz",
+      available: true,
+      enabled: false,
+      active: false,
+    });
   });
 });

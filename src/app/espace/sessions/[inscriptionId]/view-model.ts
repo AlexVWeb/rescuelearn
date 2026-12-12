@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import { SLOT_TIMEZONE } from "@/lib/slot-window";
 import type { AttestationState } from "@/lib/trainee-attestation";
+import type { ActivePortalQuizView } from "@/lib/training/quiz-schemas";
 import type { EvaluationView } from "./evaluations/view";
 import type { SlotView } from "./types";
 
@@ -36,6 +37,7 @@ export function getSessionPhase({
 
 export type NextAction =
   | { kind: "sign"; slot: SlotView }
+  | { kind: "live-quiz"; quiz: ActivePortalQuizView }
   | { kind: "prepare" }
   | { kind: "evaluation"; evaluation: EvaluationView }
   | { kind: "attestation" }
@@ -49,6 +51,7 @@ export function getNextAction({
   readiness,
   evaluations,
   attestation,
+  activeQuiz = null,
 }: {
   phase: SessionPhase;
   currentSlot: SlotView | null;
@@ -56,8 +59,10 @@ export function getNextAction({
   readiness: { done: number; total: number };
   evaluations: EvaluationView[];
   attestation: AttestationState;
+  activeQuiz?: ActivePortalQuizView | null;
 }): NextAction | null {
   if (currentSlot?.state === "open") return { kind: "sign", slot: currentSlot };
+  if (activeQuiz) return { kind: "live-quiz", quiz: activeQuiz };
   if (phase === "before" && readiness.done < readiness.total) {
     return { kind: "prepare" };
   }

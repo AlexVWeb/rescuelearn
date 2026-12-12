@@ -58,6 +58,7 @@ export function ProgressionAiGenerator({
   const [microCourseCount, setMicroCourseCount] = useState(1);
   const [quizCount, setQuizCount] = useState(2);
   const [flashcardCount, setFlashcardCount] = useState(1);
+  const [miniGameCount, setMiniGameCount] = useState(1);
 
   const [isLoading, setIsLoading] = useState(false);
   const [generatedData, setGeneratedData] = useState<AiGeneratedNode | null>(
@@ -119,6 +120,7 @@ export function ProgressionAiGenerator({
           microCourseCount,
           quizCount,
           flashcardCount,
+          miniGameCount,
         },
       });
 
@@ -164,6 +166,12 @@ export function ProgressionAiGenerator({
               // Rattache la question (et la leçon à l'enregistrement) au sujet
               topicId: useTopicPicker ? selectedTopicIds[0] : undefined,
             },
+          };
+        }
+        if (ex.type === "MINI_GAME") {
+          return {
+            type: "MINI_GAME",
+            gameConfig: ex.gameConfig ?? null,
           };
         }
         // ex.type === "FLASHCARD"
@@ -274,7 +282,7 @@ export function ProgressionAiGenerator({
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+          <div className="grid grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-4">
             <div className="grid gap-2">
               <Label className="text-xs">Micro-cours</Label>
               <Input
@@ -308,6 +316,20 @@ export function ProgressionAiGenerator({
                 value={flashcardCount}
                 onChange={(e) =>
                   setFlashcardCount(parseInt(e.target.value, 10) || 0)
+                }
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label className="text-xs">Mini-jeux</Label>
+              <Input
+                type="number"
+                min={0}
+                max={2}
+                value={miniGameCount}
+                onChange={(e) =>
+                  setMiniGameCount(
+                    Math.min(2, Math.max(0, parseInt(e.target.value, 10) || 0))
+                  )
                 }
               />
             </div>
@@ -367,6 +389,7 @@ export function ProgressionAiGenerator({
                       :{" "}
                       {ex.courseTitle ||
                         ex.questionText ||
+                        ex.gameConfig?.prompt ||
                         ex.flashcardInfo?.substring(0, 50)}
                     </span>
                   </div>

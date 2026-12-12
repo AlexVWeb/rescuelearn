@@ -5,6 +5,11 @@ import dayjs from "dayjs";
 import { requireOrganisme, getTenantPrisma } from "@/lib/context";
 import { Inscription, Slot } from "@prisma/client";
 import { SESSION_STATUS } from "../types";
+import {
+  FORMATEUR_NAME_SELECT,
+  resolveAssignedFormateurIds,
+  resolveSessionFormateurName,
+} from "../lib/formateurs";
 
 function isSessionClosed(status: string) {
   return (
@@ -42,7 +47,16 @@ export async function generateSlotPin(slotId: string) {
   // On cherche le créneau. L'extension filtrera la session d'entraînement par organismeId
   const slot = await tenant.slot.findUnique({
     where: { id: slotId },
-    include: { trainingSession: true },
+    include: {
+      trainingSession: {
+        include: {
+          formateur: { select: FORMATEUR_NAME_SELECT },
+          formateurs: {
+            select: { userId: true, user: { select: FORMATEUR_NAME_SELECT } },
+          },
+        },
+      },
+    },
   });
 
   // Si l'extension fonctionne sur trainingSession via l'include,
@@ -62,9 +76,10 @@ export async function generateSlotPin(slotId: string) {
   const inscriptions = await tenant.inscription.findMany({
     where: { trainingSessionId: slot.trainingSessionId },
   });
+  const formateurIds = resolveAssignedFormateurIds(slot.trainingSession);
 
-  await tenant.$transaction(
-    inscriptions.map((inscription: Inscription) =>
+  await tenant.$transaction([
+    ...inscriptions.map((inscription: Inscription) =>
       tenant.emargement.upsert({
         where: {
           inscriptionId_slotId: { inscriptionId: inscription.id, slotId },
@@ -77,8 +92,25 @@ export async function generateSlotPin(slotId: string) {
           codeSentAt: now,
         },
       })
-    )
-  );
+    ),
+    ...formateurIds.map((formateurId) => {
+      const formateurName = resolveSessionFormateurName(
+        formateurId,
+        slot.trainingSession
+      );
+      return tenant.formateurEmargement.upsert({
+        where: { userId_slotId: { userId: formateurId, slotId } },
+        update: { validationCode: pin, codeSentAt: now },
+        create: {
+          userId: formateurId,
+          slotId,
+          ...(formateurName ? { formateurName } : {}),
+          validationCode: pin,
+          codeSentAt: now,
+        },
+      });
+    }),
+  ]);
 
   return pin;
 }
@@ -89,7 +121,13 @@ export async function generateSessionPin(sessionId: string) {
 
   const session = await tenant.trainingSession.findUnique({
     where: { id: sessionId },
-    include: { slots: true },
+    include: {
+      slots: true,
+      formateur: { select: FORMATEUR_NAME_SELECT },
+      formateurs: {
+        select: { userId: true, user: { select: FORMATEUR_NAME_SELECT } },
+      },
+    },
   });
 
   if (!session || session.organismeId !== user.organismeId) {
@@ -107,11 +145,12 @@ export async function generateSessionPin(sessionId: string) {
   const inscriptions = await tenant.inscription.findMany({
     where: { trainingSessionId: sessionId },
   });
+  const formateurIds = resolveAssignedFormateurIds(session);
 
   const now = dayjs().toDate();
 
-  await tenant.$transaction(
-    inscriptions.flatMap((ins: Inscription) =>
+  await tenant.$transaction([
+    ...inscriptions.flatMap((ins: Inscription) =>
       session.slots.map((slot: Slot) =>
         tenant.emargement.upsert({
           where: {
@@ -126,8 +165,24 @@ export async function generateSessionPin(sessionId: string) {
           },
         })
       )
-    )
-  );
+    ),
+    ...formateurIds.flatMap((formateurId) => {
+      const formateurName = resolveSessionFormateurName(formateurId, session);
+      return session.slots.map((slot: Slot) =>
+        tenant.formateurEmargement.upsert({
+          where: { userId_slotId: { userId: formateurId, slotId: slot.id } },
+          update: { validationCode: pinBySlot[slot.id], codeSentAt: now },
+          create: {
+            userId: formateurId,
+            slotId: slot.id,
+            ...(formateurName ? { formateurName } : {}),
+            validationCode: pinBySlot[slot.id],
+            codeSentAt: now,
+          },
+        })
+      );
+    }),
+  ]);
 
   return pinBySlot;
 }

@@ -9,6 +9,7 @@ import {
   attestationFileName,
   renderAttestationPDF,
 } from "@/app/admin/training/lib/pdf-attestation-fin-formation-psc-export";
+import { loadOrganismeAttestationRenderOptions } from "@/lib/document-builder/attestation-server";
 import type { Inscription } from "@/app/admin/training/types";
 
 const NAME_SELECT = { firstName: true, lastName: true } as const;
@@ -91,16 +92,28 @@ export async function GET(
     formateurs.map(({ user }) => user),
     owner ?? { firstName: null, lastName: null }
   );
+  const organismeId =
+    "organismeId" in session && typeof session.organismeId === "string"
+      ? session.organismeId
+      : null;
+  const templateOptions = organismeId
+    ? await loadOrganismeAttestationRenderOptions(organismeId)
+    : undefined;
   const pdf = await renderAttestationPDF(
     {
       title: session.title,
+      type:
+        "type" in session && typeof session.type === "string"
+          ? session.type
+          : undefined,
       location: session.location,
       startDate: session.startDate,
       endDate: session.endDate,
       slots,
     },
     pdfInscription,
-    formateur
+    formateur,
+    templateOptions
   );
 
   return pdfResponse(pdf, fileName);

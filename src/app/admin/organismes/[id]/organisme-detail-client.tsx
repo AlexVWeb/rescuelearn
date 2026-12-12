@@ -14,6 +14,7 @@ import { updateOrganismeAction } from "@/app/actions/organisme.actions";
 import { InvitationInfo } from "./components/membres-tab";
 import { ModulesCard } from "./components/modules-card";
 import type { OrganismeModuleState } from "@/lib/organisme-modules/resolve";
+import type { OrganismeTemplatesClientData } from "@/lib/document-builder/runtime";
 
 const TABS = [
   "profil",
@@ -36,6 +37,7 @@ interface OrganismeDetailClientProps {
   /** Logo encodé pour les aperçus PDF */
   logoBase64: string | null;
   modules: OrganismeModuleState[];
+  documentTemplates: OrganismeTemplatesClientData;
   /** Super admin : gère la disponibilité des modules */
   canManageAvailability: boolean;
   /** « Mon organisme » uniquement : les actions portent sur l'organisme courant */
@@ -48,6 +50,7 @@ export function OrganismeDetailClient({
   invitations,
   logoBase64,
   modules,
+  documentTemplates,
   canManageAvailability,
   welcomeTab,
 }: OrganismeDetailClientProps) {
@@ -191,6 +194,7 @@ export function OrganismeDetailClient({
 
       <TabsContent value="modeles" className="mt-6">
         <TemplatesTab
+          organismeId={organisme.id}
           organisme={{
             name: organisme.name,
             city: organisme.city,
@@ -199,6 +203,7 @@ export function OrganismeDetailClient({
             documentHeader: organisme.documentHeader,
           }}
           logoBase64={logoBase64}
+          initialTemplatesData={documentTemplates}
         />
       </TabsContent>
 

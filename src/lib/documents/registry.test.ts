@@ -3,39 +3,32 @@ import {
   availableDocuments,
   buildTemplateRequestMailto,
   documentHeaderLines,
-  missingDocumentLabels,
-  missingFederationDocuments,
+  hasOfficialFederationVariant,
 } from "./registry";
 
-const COMMON = ["emargement", "fise", "fiche-formative", "attestation"];
+const ALL_DOCS = ["pv", "emargement", "fise", "fiche-formative", "attestation"];
 
 describe("availableDocuments", () => {
-  it("ajoute le PV pour la Croix Blanche", () => {
-    expect(availableDocuments("CROIX_BLANCHE")).toEqual(["pv", ...COMMON]);
-  });
-
-  it("ne donne que les documents communs aux autres fédérations", () => {
-    expect(availableDocuments("FFSS")).toEqual(COMMON);
-    expect(availableDocuments("AUTRE")).toEqual(COMMON);
-    expect(availableDocuments(null)).toEqual(COMMON);
+  it("rend tous les documents (y compris le PV) disponibles quelle que soit la fédération", () => {
+    expect(availableDocuments("CROIX_BLANCHE")).toEqual(ALL_DOCS);
+    expect(availableDocuments("FFSS")).toEqual(ALL_DOCS);
+    expect(availableDocuments("CROIX_ROUGE")).toEqual(ALL_DOCS);
+    expect(availableDocuments("AUTRE")).toEqual(ALL_DOCS);
+    expect(availableDocuments(null)).toEqual(ALL_DOCS);
   });
 });
 
-describe("missingFederationDocuments", () => {
-  it("est faux quand la fédération a ses modèles", () => {
-    expect(missingFederationDocuments("CROIX_BLANCHE")).toBe(false);
-  });
-
-  it("est vrai sinon, y compris sans fédération", () => {
-    expect(missingFederationDocuments("CROIX_ROUGE")).toBe(true);
-    expect(missingFederationDocuments(null)).toBe(true);
-  });
-});
-
-describe("missingDocumentLabels", () => {
-  it("liste les documents propres à une fédération absents", () => {
-    expect(missingDocumentLabels("FFSS")).toEqual(["PV de formation"]);
-    expect(missingDocumentLabels("CROIX_BLANCHE")).toEqual([]);
+describe("hasOfficialFederationVariant", () => {
+  it("identifie les fédérations disposant d'une variante réglementaire officielle intégrée", () => {
+    expect(hasOfficialFederationVariant("CROIX_BLANCHE")).toBe(true);
+    expect(hasOfficialFederationVariant("CROIX_BLANCHE", "pv")).toBe(true);
+    expect(hasOfficialFederationVariant("CROIX_BLANCHE", "fise")).toBe(true);
+    expect(hasOfficialFederationVariant("CROIX_BLANCHE", "emargement")).toBe(
+      false
+    );
+    expect(hasOfficialFederationVariant("CROIX_ROUGE")).toBe(false);
+    expect(hasOfficialFederationVariant("FFSS", "pv")).toBe(false);
+    expect(hasOfficialFederationVariant(null)).toBe(false);
   });
 });
 
@@ -82,12 +75,12 @@ describe("buildTemplateRequestMailto", () => {
   it("encode objet et corps", () => {
     const params = new URLSearchParams(url.split("?")[1]);
     expect(params.get("subject")).toBe(
-      "Modèles de documents – Fédération Française de Sauvetage et de Secourisme (FFSS) – Secours & Sauvetage"
+      "Trame officielle – Fédération Française de Sauvetage et de Secourisme (FFSS) – Secours & Sauvetage"
     );
     const body = params.get("body") ?? "";
     expect(body).toContain("Organisme : Secours & Sauvetage");
     expect(body).toContain("Ville : Évry");
-    expect(body).toContain("- PV de formation");
+    expect(body).toContain("trame réglementaire officielle");
     expect(body).toContain("\n");
     expect(url).not.toContain(" ");
   });
@@ -102,7 +95,7 @@ describe("buildTemplateRequestMailto", () => {
       }).split("?")[1]
     );
     expect(params.get("subject")).toBe(
-      "Modèles de documents – Fédération non renseignée – Asso"
+      "Trame officielle – Fédération non renseignée – Asso"
     );
   });
 });

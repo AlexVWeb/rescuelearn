@@ -70,10 +70,10 @@ export function PlayerInfoCard({ user }: PlayerInfoCardProps) {
 
   return (
     <section className={cardClass} aria-labelledby="player-info-title">
-      <div className="pointer-events-none absolute top-0 right-0 -mt-6 -mr-6 h-24 w-24 rounded-full bg-blue-50/60 blur-xl" />
+      <div className="pointer-events-none absolute top-0 right-0 -mt-6 -mr-6 h-24 w-24 rounded-full bg-blue-50/60 blur-xl dark:bg-blue-500/10" />
 
       <h2 id="player-info-title" className={titleClass}>
-        <UserRound className="h-4 w-4 text-blue-500" />
+        <UserRound className="h-4 w-4 text-blue-500 dark:text-blue-400" />
         Mes informations
       </h2>
       <p className={descriptionClass}>
@@ -127,12 +127,12 @@ export function PlayerInfoCard({ user }: PlayerInfoCardProps) {
         </div>
 
         {isEmailModified && (
-          <div className="space-y-3 rounded-2xl border-2 border-amber-100 bg-amber-50 p-4">
-            <p className="flex items-center gap-2 text-xs font-black text-amber-800">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-500" />
+          <div className="space-y-3 rounded-2xl border-2 border-amber-100 bg-amber-50 p-4 dark:border-amber-800/60 dark:bg-amber-950/50">
+            <p className="flex items-center gap-2 text-xs font-black text-amber-800 dark:text-amber-200">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
               Confirme avec ton mot de passe actuel
             </p>
-            <p className="text-[11px] font-medium text-amber-700">
+            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
               Un lien d&apos;approbation sera envoyé à {user.email}, puis un
               lien de vérification à la nouvelle adresse. Ton adresse actuelle
               reste active d&apos;ici là.
@@ -148,9 +148,9 @@ export function PlayerInfoCard({ user }: PlayerInfoCardProps) {
         )}
 
         {pendingEmail && !isEmailModified && (
-          <div className="flex gap-3 rounded-2xl border-2 border-blue-100 bg-blue-50/60 p-4">
-            <MailCheck className="h-4 w-4 shrink-0 text-blue-500" />
-            <div className="space-y-1 text-[11px] font-medium text-blue-800">
+          <div className="flex gap-3 rounded-2xl border-2 border-blue-100 bg-blue-50/60 p-4 dark:border-blue-800/60 dark:bg-blue-950/50">
+            <MailCheck className="h-4 w-4 shrink-0 text-blue-500 dark:text-blue-400" />
+            <div className="space-y-1 text-[11px] font-medium text-blue-800 dark:text-blue-200">
               <p className="text-xs font-black">
                 Changement vers {pendingEmail} en attente
               </p>

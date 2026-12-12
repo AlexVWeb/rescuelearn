@@ -12,6 +12,13 @@ import {
 } from "@react-pdf/renderer";
 import dayjs from "dayjs";
 import { SLOT_TIMEZONE, formatParisTime } from "@/lib/slot-window";
+import type {
+  FullPageTemplateLayout,
+  TemplateVariableValues,
+} from "@/lib/document-builder";
+import { buildAttestationTemplateVariables } from "@/lib/document-builder/runtime";
+import { FullPagePdfPage } from "@/lib/document-builder/pdf/FullPagePdfRenderer";
+import type { ZonePdfSignatureMeta } from "@/lib/document-builder/pdf/ZonePdfRenderer";
 import { Slot, Inscription } from "../types";
 import { downloadPdfDocument } from "./pdf-download";
 
@@ -417,6 +424,7 @@ function AttestationPage({
 
 export type AttestationSession = {
   title: string;
+  type?: string;
   location: string;
   startDate: Date | null;
   endDate?: Date | null;
@@ -434,18 +442,75 @@ export type AttestationSigner = {
   imageDataUrl: string;
 };
 
+export interface AttestationTemplateOptions {
+  templateLayout?: FullPageTemplateLayout;
+  logoBase64?: string | null;
+  templateAssets?: Record<string, string>;
+  organismeVariables?: TemplateVariableValues;
+}
+
+function toZoneSignatureMeta(
+  signer: AttestationSigner | undefined
+): ZonePdfSignatureMeta | undefined {
+  if (!signer) return undefined;
+  return {
+    imageDataUrl: signer.imageDataUrl,
+    signerName: `Signé électroniquement par ${signer.name}`,
+    signedAtLabel: `le ${dayjs(signer.signedAt).tz(SLOT_TIMEZONE).format("DD/MM/YYYY")} à ${formatParisTime(signer.signedAt)}`,
+    reference: signer.signatureId,
+  };
+}
+
 /** Une page par inscription. */
 export function AttestationDocument({
   session,
   inscriptions,
   formateur,
   signer,
+  templateLayout,
+  logoBase64,
+  templateAssets,
+  organismeVariables,
 }: {
   session: AttestationSession;
   inscriptions: Inscription[];
   formateur: AttestationFormateur;
   signer?: AttestationSigner;
-}) {
+} & AttestationTemplateOptions) {
+  if (templateLayout) {
+    const signatureMeta = toZoneSignatureMeta(signer);
+    const signedDateStr = signer
+      ? dayjs(signer.signedAt).tz(SLOT_TIMEZONE).format("DD/MM/YYYY")
+      : undefined;
+
+    return (
+      <Document>
+        {inscriptions.map((inscription) => {
+          const variables = buildAttestationTemplateVariables(
+            organismeVariables,
+            session,
+            inscription,
+            formateur,
+            {
+              signerName: signer?.name,
+              validatedAt: signedDateStr,
+            }
+          );
+          return (
+            <FullPagePdfPage
+              key={inscription.id}
+              layout={templateLayout}
+              logoBase64={logoBase64}
+              assets={templateAssets}
+              variables={variables}
+              signature={signatureMeta}
+            />
+          );
+        })}
+      </Document>
+    );
+  }
+
   return (
     <Document>
       {inscriptions.map((inscription) => (
@@ -469,13 +534,18 @@ export function attestationFileName(inscription: Inscription): string {
 export async function renderAttestationPDF(
   session: AttestationSession,
   inscription: Inscription,
-  formateur: AttestationFormateur
+  formateur: AttestationFormateur,
+  options?: AttestationTemplateOptions
 ): Promise<Buffer> {
   return await renderToBuffer(
     <AttestationDocument
       session={session}
       inscriptions={[inscription]}
       formateur={formateur}
+      templateLayout={options?.templateLayout}
+      logoBase64={options?.logoBase64}
+      templateAssets={options?.templateAssets}
+      organismeVariables={options?.organismeVariables}
     />
   );
 }
@@ -484,7 +554,8 @@ export async function renderAttestationPDF(
 export async function renderSignedAttestationPDF(
   session: AttestationSession,
   inscription: Inscription,
-  signer: AttestationSigner
+  signer: AttestationSigner,
+  options?: AttestationTemplateOptions
 ): Promise<Buffer> {
   return await renderToBuffer(
     <AttestationDocument
@@ -492,6 +563,10 @@ export async function renderSignedAttestationPDF(
       inscriptions={[inscription]}
       formateur={{ lastName: signer.name, firstName: null }}
       signer={signer}
+      templateLayout={options?.templateLayout}
+      logoBase64={options?.logoBase64}
+      templateAssets={options?.templateAssets}
+      organismeVariables={options?.organismeVariables}
     />
   );
 }
@@ -499,13 +574,18 @@ export async function renderSignedAttestationPDF(
 export function generateAttestationPDF(
   session: AttestationSession,
   inscription: Inscription,
-  formateur: AttestationFormateur
+  formateur: AttestationFormateur,
+  options?: AttestationTemplateOptions
 ) {
   return downloadPdfDocument(
     <AttestationDocument
       session={session}
       inscriptions={[inscription]}
       formateur={formateur}
+      templateLayout={options?.templateLayout}
+      logoBase64={options?.logoBase64}
+      templateAssets={options?.templateAssets}
+      organismeVariables={options?.organismeVariables}
     />,
     attestationFileName(inscription)
   );
@@ -514,13 +594,18 @@ export function generateAttestationPDF(
 export function generateAllAttestationsPDF(
   session: AttestationSession,
   inscriptions: Inscription[],
-  formateur: AttestationFormateur
+  formateur: AttestationFormateur,
+  options?: AttestationTemplateOptions
 ) {
   return downloadPdfDocument(
     <AttestationDocument
       session={session}
       inscriptions={inscriptions}
       formateur={formateur}
+      templateLayout={options?.templateLayout}
+      logoBase64={options?.logoBase64}
+      templateAssets={options?.templateAssets}
+      organismeVariables={options?.organismeVariables}
     />,
     `Attestations_${session.title.replace(/\s+/g, "_")}.pdf`
   );

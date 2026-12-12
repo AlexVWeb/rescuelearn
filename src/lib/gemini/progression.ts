@@ -4,11 +4,19 @@ import { logger } from "../logger";
 import { withPdfPart } from "./pdf-part";
 import { buildTopicsContext, type PromptTopic } from "./topics-context";
 import type { AiGeneratedExercise } from "@/types/progression";
+import { fromAiMiniGame, type AiMiniGame } from "@/lib/progression/mini-games";
+import {
+  AI_MINI_GAME_SCHEMA,
+  MINI_GAME_PROMPT_RULES,
+} from "./mini-game-schema";
+
+export { AI_MINI_GAME_SCHEMA, MINI_GAME_PROMPT_RULES };
 
 type StructureConfig = {
   microCourseCount: number;
   quizCount: number;
   flashcardCount: number;
+  miniGameCount?: number;
 };
 
 const plural = (count: number, word: string) =>
@@ -35,6 +43,12 @@ export function buildProgressionPrompt(
   if (structureConfig.flashcardCount > 0) {
     sections.push(
       `- "flashcards" : ${plural(structureConfig.flashcardCount, "flashcard")}. Chacune a un "flashcardTheme", un "flashcardInfo" (la notion clé à mémoriser, jamais vide), et une "flashcardReference" (le chapitre/la page du document).`
+    );
+  }
+  const miniGameCount = structureConfig.miniGameCount ?? 0;
+  if (miniGameCount > 0) {
+    sections.push(
+      `- "miniGames" : ${miniGameCount} mini-jeu${miniGameCount > 1 ? "x" : ""} interactif${miniGameCount > 1 ? "s" : ""}, champ "kind" parmi ORDERING, MATCHING, BUCKET_SORT. ${MINI_GAME_PROMPT_RULES}`
     );
   }
 
@@ -189,6 +203,16 @@ function buildProgressionSchema(structureConfig: StructureConfig): Schema {
     );
     required.push("flashcards");
   }
+  const miniGameCount = structureConfig.miniGameCount ?? 0;
+  if (miniGameCount > 0) {
+    properties.miniGames = {
+      type: Type.ARRAY,
+      minItems: String(miniGameCount),
+      maxItems: String(miniGameCount),
+      items: AI_MINI_GAME_SCHEMA,
+    };
+    required.push("miniGames");
+  }
 
   return { type: Type.OBJECT, properties, required };
 }
@@ -199,9 +223,10 @@ type ProgressionAiResponse = {
   microCourses?: Omit<AiGeneratedExercise, "type">[];
   quizzes?: Omit<AiGeneratedExercise, "type">[];
   flashcards?: Omit<AiGeneratedExercise, "type">[];
+  miniGames?: AiMiniGame[];
 };
 
-// Cours, puis quiz, puis flashcards : format exercises attendu par les appelants
+// Cours, puis mini-jeux, puis quiz, puis flashcards : format exercises attendu par les appelants
 export function toProgressionLesson(response: ProgressionAiResponse): {
   title: string;
   description: string;
@@ -215,6 +240,14 @@ export function toProgressionLesson(response: ProgressionAiResponse): {
         ...ex,
         type: "MICRO_COURSE" as const,
       })),
+      ...(response.miniGames ?? []).flatMap((raw) => {
+        const gameConfig = fromAiMiniGame(raw);
+        if (!gameConfig) {
+          logger.warn("Mini-jeu IA invalide ignoré");
+          return [];
+        }
+        return [{ type: "MINI_GAME" as const, gameConfig }];
+      }),
       ...(response.quizzes ?? []).map((ex) => ({
         ...ex,
         type: "QUIZ_QUESTION" as const,
@@ -289,6 +322,7 @@ Pour chaque étape, tu dois définir :
   - MICRO_COURSE : "courseTitle" et le cours complet détaillé rédigé au format Markdown dans "courseContent". Ce cours doit être riche en explications pédagogiques basées sur le PDF. Ne laisse jamais "courseContent" vide.
   - QUIZ_QUESTION : "questionText", "options" (4 choix), "correctAnswer" (index 0-3), "explanation".
   - FLASHCARD : "flashcardTheme", "flashcardInfo", "flashcardReference".
+  - MINI_GAME : un objet "miniGame". ${MINI_GAME_PROMPT_RULES} Au plus 1 mini-jeu par étape, placé juste après le micro-cours.
 
 Toutes les explications et contenus rédigés doivent être en français.
 `;
@@ -337,6 +371,7 @@ export async function generateEntireTreeFromPdf({
                                 "MICRO_COURSE",
                                 "QUIZ_QUESTION",
                                 "FLASHCARD",
+                                "MINI_GAME",
                               ],
                             },
                             // Micro-cours
@@ -354,6 +389,8 @@ export async function generateEntireTreeFromPdf({
                             flashcardTheme: { type: Type.STRING },
                             flashcardInfo: { type: Type.STRING },
                             flashcardReference: { type: Type.STRING },
+                            // Mini-jeu
+                            miniGame: AI_MINI_GAME_SCHEMA,
                           },
                           required: ["type"],
                         },

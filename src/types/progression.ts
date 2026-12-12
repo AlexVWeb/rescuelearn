@@ -1,3 +1,8 @@
+import type {
+  MiniGameConfig,
+  PlayerMiniGame,
+} from "@/lib/progression/mini-games";
+
 export interface NewQuestion {
   text: string;
   options: string[];
@@ -23,12 +28,13 @@ export interface Exercise {
   videoUrl?: string | null;
   videoTitle?: string | null;
   videoDurationSec?: number | null;
+  gameConfig?: MiniGameConfig | null;
   _newQuestion?: NewQuestion;
   _newFlashcard?: NewFlashcard;
 }
 
 export interface AiGeneratedExercise {
-  type: "MICRO_COURSE" | "QUIZ_QUESTION" | "FLASHCARD";
+  type: "MICRO_COURSE" | "QUIZ_QUESTION" | "FLASHCARD" | "MINI_GAME";
   courseTitle?: string;
   courseContent?: string;
   questionText?: string;
@@ -38,6 +44,7 @@ export interface AiGeneratedExercise {
   flashcardTheme?: string;
   flashcardInfo?: string;
   flashcardReference?: string;
+  gameConfig?: MiniGameConfig;
   description?: string;
   content?: string;
 }
@@ -54,6 +61,7 @@ export interface AiGeneratedExerciseForBuilder {
   courseContent?: string | null;
   questionId?: number | null;
   learningCardId?: number | null;
+  gameConfig?: MiniGameConfig | null;
   _newQuestion?: {
     text: string;
     options: string[];
@@ -70,7 +78,7 @@ export interface AiGeneratedExerciseForBuilder {
 }
 
 export interface ProgressionExerciseInput {
-  type: "MICRO_COURSE" | "QUIZ_QUESTION" | "FLASHCARD" | "VIDEO";
+  type: "MICRO_COURSE" | "QUIZ_QUESTION" | "FLASHCARD" | "VIDEO" | "MINI_GAME";
   questionId?: number | null;
   learningCardId?: number | null;
   courseTitle?: string | null;
@@ -78,6 +86,7 @@ export interface ProgressionExerciseInput {
   videoUrl?: string | null;
   videoTitle?: string | null;
   videoDurationSec?: number | null;
+  gameConfig?: MiniGameConfig | null;
   _newQuestion?: {
     text: string;
     options: string[];
@@ -119,4 +128,6 @@ export interface PlaySessionExercise {
     pdfUrl?: string | null;
   } | null;
   video?: PlaySessionVideo | null;
+  // Vue joueur du mini-jeu (ids opaques, sans solution)
+  miniGame?: PlayerMiniGame | null;
 }

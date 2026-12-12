@@ -44,6 +44,8 @@ model Organisme {
   trainingSessions      TrainingSession[]
   users                 User[]
   welcomeKits           WelcomeKit[]
+  documentTemplates     OrganismeDocumentTemplate[]
+  templateAssets        OrganismeTemplateAsset[]
 }
 
 // Modèle d'accueil par type de formation, résolu à la volée par les sessions
@@ -137,6 +139,7 @@ model TrainingSession {
   // Kit d'accueil : propre au lieu / à la session
   accessInfo               String?
   toBringExtra             String?
+  practiceScenarios        PracticeScenario[]
 
   @@index([responsablePedagogiqueId])
 }
@@ -162,22 +165,25 @@ model TrainingGroup {
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
   trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
-  formateur         User?           @relation(fields: [formateurId], references: [id], onDelete: SetNull)
+  formateur         User?              @relation(fields: [formateurId], references: [id], onDelete: SetNull)
   inscriptions      Inscription[]
+  practiceScenarios PracticeScenario[]
+  quizSessions      QuizSession[]
 
   @@index([trainingSessionId])
   @@index([formateurId])
 }
 
 model Slot {
-  id                String          @id @default(cuid())
-  label             String
-  date              DateTime        @db.Date
-  startTime         String
-  endTime           String
-  trainingSessionId String
-  emargements       Emargement[]
-  trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  id                   String                @id @default(cuid())
+  label                String
+  date                 DateTime              @db.Date
+  startTime            String
+  endTime              String
+  trainingSessionId    String
+  emargements          Emargement[]
+  formateurEmargements FormateurEmargement[]
+  trainingSession      TrainingSession       @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
 }
 
 model Trainee {
@@ -257,6 +263,8 @@ model Inscription {
   termsAcceptedUa           String?
   // { [documentId]: ISO date } au premier téléchargement d'une pré-lecture
   prereadOpenedAt           Json?
+  practiceEvaluations       PracticeEvaluation[]
+  practiceFollowUp          TraineePracticeFollowUp?
 
   @@unique([traineeId, trainingSessionId])
   @@index([groupId])
@@ -276,6 +284,32 @@ model Emargement {
   slot           Slot        @relation(fields: [slotId], references: [id], onDelete: Cascade)
 
   @@unique([inscriptionId, slotId])
+}
+
+model FormateurEmargement {
+  id             String    @id @default(cuid())
+  status         String    @default("en_attente")
+  validationCode String?
+  codeSentAt     DateTime?
+  validatedAt    DateTime?
+  // "self" | "pin" | "admin" : preuve de l'origine de la signature
+  signedVia      String?
+  signedById     String?
+  // Copie figée du nom : préserve la preuve Qualiopi si le compte User est supprimé
+  formateurName  String?
+  slotId         String
+  userId         String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  slot           Slot      @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  user           User?     @relation("FormateurEmargements", fields: [userId], references: [id], onDelete: SetNull)
+  signedBy       User?     @relation("FormateurEmargementSigners", fields: [signedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, slotId])
+  @@index([slotId])
+  @@index([userId])
+  @@index([signedById])
+  @@index([validationCode])
 }
 
 model SessionDocument {
@@ -363,4 +397,112 @@ model EvaluationReminder {
   inscription   Inscription @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
 
   @@unique([inscriptionId, kind])
+}
+
+// Mise en situation (colonne du tableau d'évaluation pratique d'une session)
+model PracticeScenario {
+  id                 String               @id @default(cuid())
+  trainingSessionId  String
+  createdById        String?
+  groupId            String?
+  position           Int                  @default(0)
+  title              String
+  theme              String
+  description        String?              @db.Text
+  // { [sectionId]: string } : attendus pédagogiques par section
+  expectedCriteria   Json?
+  // Techniques PSE1/PSE2 ciblées par ce cas concret
+  targetTechniqueIds String[]             @default([])
+  // "manual" | "library" | "ai"
+  source             String               @default("manual")
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  trainingSession    TrainingSession      @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  createdBy          User?                @relation("PracticeScenarioCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  group              TrainingGroup?       @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  evaluations        PracticeEvaluation[]
+
+  @@index([trainingSessionId, position])
+  @@index([createdById])
+  @@index([groupId])
+}
+
+// Évaluation d'un stagiaire sur une mise en situation donnée
+model PracticeEvaluation {
+  id                    String           @id @default(cuid())
+  scenarioId            String
+  inscriptionId         String
+  evaluatorId           String?
+  // "sauveteur" | "chef_equipe" | "equipier" | "victime"
+  role                  String?
+  // "brouillon" | "valide" | "a_revoir"
+  status                String           @default("brouillon")
+  // { [sectionId]: { passed: boolean | null, subItems?: Record<string, boolean>, comment: string } }
+  sectionResults        Json             @default("{}")
+  // Techniques PSE1/PSE2 validées durant ce cas concret
+  validatedTechniqueIds String[]         @default([])
+  globalObservation     String?          @db.Text
+  evaluatedAt           DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+  scenario              PracticeScenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  inscription           Inscription      @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
+  evaluator             User?            @relation("PracticeEvaluator", fields: [evaluatorId], references: [id], onDelete: SetNull)
+
+  @@unique([scenarioId, inscriptionId])
+  @@index([inscriptionId])
+  @@index([evaluatorId])
+}
+
+// Suivi individuel consolidé pour la FISE (PSC & PSE1/PSE2)
+model TraineePracticeFollowUp {
+  id                     String      @id @default(cuid())
+  inscriptionId          String      @unique
+  // PSC (null = déduit automatiquement de l'émargement / évaluations)
+  attendedAllPhases      Boolean?
+  performedAllWorkshops  Boolean?
+  participatedInScenario Boolean?
+  primaryScenarioTheme   String?
+  certificateDelivered   Boolean?
+  // PSE1 / PSE2 : techniques validées en ateliers d'apprentissage hors cas concret
+  workshopTechniqueIds   String[]    @default([])
+  allTechniquesValidated Boolean?
+  // Observations générales imprimées sur la FISE
+  fiseObservations       String?     @db.Text
+  updatedById            String?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+  inscription            Inscription @relation(fields: [inscriptionId], references: [id], onDelete: Cascade)
+  updatedBy              User?       @relation("PracticeFollowUpUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+}
+
+model OrganismeDocumentTemplate {
+  id            String    @id @default(cuid())
+  organismeId   String
+  /// "__shared__" ou un TemplateId (src/lib/documents/catalog.ts)
+  templateKey   String
+  schemaVersion Int       @default(1)
+  layout        Json
+  updatedAt     DateTime  @updatedAt
+  updatedById   String?
+  organisme     Organisme @relation(fields: [organismeId], references: [id], onDelete: Cascade)
+  updatedBy     User?     @relation("DocumentTemplateUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([organismeId, templateKey])
+  @@index([organismeId])
+}
+
+model OrganismeTemplateAsset {
+  id          String    @id @default(cuid())
+  organismeId String
+  label       String
+  fileKey     String
+  mimeType    String
+  size        Int
+  createdAt   DateTime  @default(now())
+  organisme   Organisme @relation(fields: [organismeId], references: [id], onDelete: Cascade)
+
+  @@index([organismeId])
 }

@@ -10,6 +10,143 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "emargement-formateurs-session",
+    title: "Émargement des Formateurs sur les Sessions",
+    description:
+      "Les formateurs affectés à une session peuvent désormais émarger leur présence sur chaque créneau, directement depuis le tableau d'émargement ou via le code PIN de la salle, avec reprise automatique sur la feuille d'émargement PDF.",
+    date: "2026-12-12",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Nouvelle section « Formateurs » affichée sous les stagiaires dans le tableau d'émargement, alignée sur les mêmes créneaux et synchronisée en temps réel en co-animation.",
+      "Émargement autonome possible par code PIN ou QR Code depuis la page de validation, sans signature manuscrite obligatoire.",
+      "Respect des règles de traçabilité Qualiopi : chaque formateur pointe sa propre présence, tandis que les administrateurs de l'organisme peuvent ajuster l'ensemble de l'équipe pédagogique.",
+      "Intégration automatique de la section « Formateurs » sous les stagiaires dans l'export PDF de la feuille d'émargement (et conservation de l'historique si un formateur est remplacé en cours de session).",
+    ],
+  },
+  {
+    id: "rendu-markdown-cartes-memo",
+    title: "Mise en Forme des Cartes Mémo et Flashcards",
+    description:
+      "Le texte mis en forme (gras, italique et listes numérotées) est désormais correctement affiché sur l'ensemble des cartes mémo et flashcards pour une mémorisation plus lisible.",
+    date: "2026-12-11",
+    status: "completed",
+    category: "bugfix",
+    details: [
+      "Interprétation du formatage Markdown (gras, italique, listes) sur les flashcards des parcours de progression et dans la bibliothèque de cartes mémo.",
+      "Mise en liste automatique des étapes numérotées sur une même ligne (1., 2., 3.) pour améliorer la lisibilité des conduites à tenir.",
+      "Rendu sécurisé sans injection HTML brute sur les micro-cours, flashcards et explications de quiz.",
+    ],
+  },
+  {
+    id: "mini-jeux-parcours-progression",
+    title: "Mini-Jeux Interactifs dans les Parcours de Progression",
+    description:
+      "Trois nouveaux mini-jeux interactifs viennent dynamiser vos leçons entre micro-cours et QCM pour ancrer vos réflexes de secourisme tout en gagnant des bonus d'XP de rapidité.",
+    date: "2026-12-06",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Chrono-Procédure : remettez dans le bon ordre les étapes d'une conduite à tenir (avec parfois un geste dangereux ou inutile à écarter).",
+      "Duos Secouristes : associez rapidement les signes aux détresses, le matériel aux débits ou les numéros aux services d'urgence.",
+      "Trieur Réflexe : classez des situations par glissement (swipe tactile ou boutons) dans 2 ou 3 catégories, avec récapitulatif explicatif après validation.",
+      "Bonus « Réflexe ! +5 XP » attribué sur la première réussite d'un nœud lorsque vous complétez un mini-jeu sans erreur sous le temps cible.",
+    ],
+  },
+  {
+    id: "quiz-multijoueur-animer-session",
+    title: "Quiz Multijoueur Intégré à la Phase « Animer »",
+    description:
+      "Animez des quiz de positionnement, de révision ou de bilan directement dans vos sessions de formation : vos stagiaires rejoignent en 1 clic depuis leur Espace Stagiaire et vous supervisez chaque réponse en temps réel.",
+    date: "2026-12-04",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Nouveau module activable par organisme ajoutant l'onglet « Quiz » dans la phase Animer de vos sessions (compatible co-animation entre tous les formateurs de la session).",
+      "Cockpit formateur temps réel à 360° : radar de présence de tous les inscrits (connecté, en réflexion, en veille ou non rejoint), histogramme en direct des choix A/B/C/D avec détail nominatif au clic, matrice Stagiaires × Questions et alertes sur les notions à reprendre.",
+      "Pilotage pédagogique complet : mise en pause du chronomètre, révélation de la correction au moment choisi, passage manuel à la question suivante et Mode Projection salle plein écran anonymisé.",
+      "Connexion en 1 clic depuis le portail /espace sans saisie de pseudo, reprise automatique après mise en veille mobile et consultation des corrections après la session.",
+      "Traçabilité pédagogique automatique : badges de scores et de progression Avant/Après dans l'onglet Résultats, historique sur la fiche stagiaire, export CSV et nouveau document PDF dédié « Bilan pédagogique des quiz ».",
+    ],
+  },
+  {
+    id: "edition-en-ligne-creneaux-planifies",
+    title: "Édition en Ligne des Créneaux Planifiés",
+    description:
+      "Le programme d'une session se corrige désormais directement en un clic sans avoir à supprimer puis recréer un créneau, tout en conservant les émargements existants.",
+    date: "2026-12-04",
+    status: "completed",
+    category: "improvement",
+    details: [
+      "Édition directe sur chaque créneau (libellé, date, heure de début et heure de fin) via le bouton « Modifier » ou un double-clic, avec raccourcis clavier Entrée et Échap.",
+      "Conservation automatique des émargements déjà enregistrés lors d'une modification, et confirmation renforcée avant toute suppression d'un créneau émargé.",
+      "Regroupement chronologique par journée avec affichage de la durée de chaque créneau, du cumul par jour et du volume horaire total de la session.",
+      "Contrôle en temps réel des horaires incohérents, des chevauchements sur une même journée et des dates hors période de session.",
+    ],
+  },
+  {
+    id: "controle-ratios-encadrement-pse-2024",
+    title: "Contrôle des Ratios d'Encadrement PSE & PSC",
+    description:
+      "Les sessions de formation affichent désormais un avertissement automatique lorsque l'encadrement ou l'effectif ne respecte pas les ratios réglementaires (dont l'arrêté du 15 juin 2024 pour le PSE).",
+    date: "2026-12-03",
+    status: "completed",
+    category: "improvement",
+    details: [
+      "Prise en compte des paliers PSE1 / PSE2 en formation initiale (6 à 12 apprenants : 1 responsable pédagogique + 1 formateur ; 13 à 18 : 1 RP + 2 formateurs) et en formation continue (6 à 12 : 1 RP ; 13 à 18 : 1 RP + 1 formateur).",
+      "Alerte dédiée en cas d'effectif hors bornes réglementaires (< 6 ou > 18 apprenants en PSE) ou d'absence de responsable pédagogique.",
+      "Bandeau d'avertissement visible dès l'en-tête de la session, dans l'onglet Groupes et en temps réel dans le formulaire de session.",
+    ],
+  },
+  {
+    id: "evaluation-mises-en-situation-psc-pse",
+    title: "Tableau d'Évaluation des Mises en Situation (PSC & PSE)",
+    description:
+      "Les formateurs peuvent désormais créer, générer et évaluer les mises en situation directement pendant la session et remplir automatiquement les fiches PDF de chaque stagiaire.",
+    date: "2026-12-03",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Nouvel onglet « Mises en situation » dans la phase Animer de chaque session, filtrable par groupe et par formateur.",
+      "Tableau matriciel Stagiaires × Mises en situation : ajoutez vos colonnes de scénarios et évaluez chaque passage en direct avec critères Oui/Non, sous-critères, observations par section et observation globale.",
+      "Prise en charge complète du PSC (6 blocs réglementaires + suivi des ateliers) et du PSE1 / PSE2 (rôles en équipe, validation des techniques en cas concret et grille dédiée des 61/18 techniques d'apprentissage).",
+      "Générateur d'idées intégré : piochez dans la bibliothèque pédagogique par thème et décor, générez des scénarios sur mesure avec l'IA (ciblant même les techniques PSE manquantes) ou saisissez votre situation en texte libre pour la structurer automatiquement.",
+      "Remplissage assisté depuis un compte-rendu libre et pré-remplissage automatique des documents PDF : Fiche d'évaluation formative PSC, FISE PSC et FISE PSE1/PSE2 (croix Validé*, synthèse OUI/NON et Observations).",
+    ],
+  },
+  {
+    id: "document-builder-modeles",
+    title: "Éditeur Visuel des Modèles de Documents",
+    description:
+      "Chaque organisme de formation peut désormais personnaliser visuellement ses modèles de documents (en-têtes, logos, pieds de page, couleurs et mise en page complète des attestations) directement depuis son espace.",
+    date: "2026-12-03",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Charte partagée : définissez une seule fois votre en-tête (logo organisme, logos secondaires comme Qualiopi ou fédération, coordonnées), votre pied de page, vos couleurs et votre police pour tous vos documents.",
+      "Personnalisation modèle par modèle avec calque libre : visualisez le fond réglementaire verrouillé en arrière-plan et placez librement par-dessus vos cadres de signature, noms de formateurs, dates et tampons (avec ciblage de page sur les documents multi-pages comme le PV et la feuille d'émargement).",
+      "Checklist de conformité par document : vérifiez en un coup d'œil les signatures et variables attendues sur chaque modèle, placez les éléments manquants en un clic et bénéficiez d'une protection automatique sur les documents signés électroniquement.",
+      "Attestation de fin de formation entièrement libre : déplacez et ajustez librement tous les blocs sur la page A4 avec des variables automatiques (stagiaire, session, formateur, organisme) et la zone de signature électronique.",
+      "Tous les modèles accessibles à toutes les associations : l'ensemble des 9 documents (dont le PV de formation) est désormais disponible et personnalisable quelle que soit votre fédération, avec la possibilité de nous transmettre une trame réglementaire fédérale dédiée si besoin.",
+      "Aperçu PDF temps réel, guides magnétiques d'alignement, raccourcis clavier et réinitialisation par défaut en un clic.",
+    ],
+  },
+  {
+    id: "player-dark-theme",
+    title: "Thème Sombre dans l'Espace Élève",
+    description:
+      "Un mode sombre complet, fidèle à la charte RescueLearn et pensé pour le confort visuel, est désormais disponible directement depuis le menu de l'espace élève.",
+    date: "2026-12-02",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Bouton icône clair/sombre accessible à tout moment dans la barre de menu de l'espace élève.",
+      "Palette bleu-ardoise conçue pour préserver l'identité RescueLearn et garantir un contraste élevé (normes d'accessibilité WCAG).",
+      "Prise en charge complète du tableau de bord, du parcours de progression, des sessions (quiz, micro-cours, cartes mémo, vidéos), du profil et des notifications.",
+      "Préférence mémorisée automatiquement d'une visite à l'autre sans flash lumineux au chargement.",
+    ],
+  },
+  {
     id: "reinitialisation-creneaux",
     title: "Réinitialisation des Créneaux en un Clic",
     description:

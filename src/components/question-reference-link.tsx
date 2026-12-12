@@ -24,7 +24,7 @@ export function QuestionReferenceLink({
         openReferencielPdf(reference.pdfUrl, reference.pageStart ?? 1);
       }}
       className={cn(
-        "inline-flex cursor-pointer items-center gap-2 text-left text-sm font-medium text-blue-600 hover:text-blue-800",
+        "inline-flex cursor-pointer items-center gap-2 text-left text-sm font-medium text-blue-600 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200",
         className
       )}
     >

@@ -102,8 +102,36 @@ describe("getNextAction", () => {
         currentSlot: current,
         evaluations: [evaluation()],
         attestation: "available",
+        activeQuiz: {
+          id: "qs1",
+          quizTitle: "PSC Bases",
+          label: null,
+          purpose: "POSITIONING",
+          status: "LOBBY",
+          alreadyJoined: false,
+          questionCount: 10,
+        },
       })
     ).toEqual({ kind: "sign", slot: current });
+  });
+
+  it("un quiz en direct passe avant les autres tâches quand l'émargement n'est pas ouvert", () => {
+    const activeQuiz = {
+      id: "qs1",
+      quizTitle: "PSC Bases",
+      label: "Positionnement",
+      purpose: "POSITIONING" as const,
+      status: "LOBBY" as const,
+      alreadyJoined: false,
+      questionCount: 10,
+    };
+    expect(
+      getNextAction({
+        ...base,
+        currentSlot: slot({ state: "signed" }),
+        activeQuiz,
+      })
+    ).toEqual({ kind: "live-quiz", quiz: activeQuiz });
   });
 
   it("avant la session : préparer sa venue tant que tout n'est pas fait", () => {

@@ -2,7 +2,10 @@
 
 import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";
-import { markEmargementSigned } from "@/lib/emargement-sign";
+import {
+  markEmargementSigned,
+  markFormateurEmargementSigned,
+} from "@/lib/emargement-sign";
 import {
   assertNotRateLimited,
   getClientIp,
@@ -10,10 +13,14 @@ import {
   type RateLimitRule,
 } from "@/lib/rate-limit";
 import { EMARGEMENT_STATUS, SESSION_STATUS } from "../types";
+import {
+  formatFormateurSnapshotName,
+  isAssignedFormateur,
+} from "../lib/formateurs";
 
 // Actions appelées sans authentification depuis /validation.
 // Chaque action revérifie le PIN côté serveur : un emargementId seul ne suffit
-// jamais, et aucune donnée d'identification (date de naissance) ne quitte le serveur.
+// jamais, et aucune donnée d'identification (date de naissance, e-mail) ne quitte le serveur.
 
 const PIN_PATTERN = /^\d{6}$/;
 const MIN_PREFIX_LENGTH = 3;
@@ -28,10 +35,32 @@ function pinRule(ip: string): RateLimitRule {
   };
 }
 
-// Indépendant de l'IP : empêche de deviner une date de naissance en changeant d'IP
-function dobRule(pin: string, prefix: string): RateLimitRule {
+function stableIdsKey(items: ReadonlyArray<{ id: string }>): string {
+  return items
+    .map((item) => item.id)
+    .sort()
+    .join(",");
+}
+
+// Clé fondée sur le PIN + les IDs correspondants (insensible aux variantes de préfixe)
+function dobRule(
+  pin: string,
+  matched: ReadonlyArray<{ id: string }>
+): RateLimitRule {
   return {
-    key: `validation:dob:${pin}:${prefix}`,
+    key: `validation:dob:${pin}:${stableIdsKey(matched)}`,
+    max: 5,
+    windowSeconds: FAILURE_WINDOW_SECONDS,
+  };
+}
+
+// Clé fondée sur le PIN + les IDs des formateurs correspondants
+function emailRule(
+  pin: string,
+  matched: ReadonlyArray<{ id: string }>
+): RateLimitRule {
+  return {
+    key: `validation:email:${pin}:${stableIdsKey(matched)}`,
     max: 5,
     windowSeconds: FAILURE_WINDOW_SECONDS,
   };
@@ -39,6 +68,10 @@ function dobRule(pin: string, prefix: string): RateLimitRule {
 
 function normalizeString(str: string): string {
   return str.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+function normalizeEmail(email: string | null | undefined): string {
+  return (email ?? "").trim().toLowerCase();
 }
 
 function normalizePrefix(lastNamePrefix: string): string {
@@ -53,42 +86,91 @@ function formatDob(dateOfBirth: string | null | undefined): string | null {
   return dateOfBirth ? dayjs(dateOfBirth).format("YYYY-MM-DD") : null;
 }
 
-async function findEmargementsByPin(pin: string) {
+async function findParticipantsByPin(pin: string) {
   const rule = pinRule(await getClientIp());
   await assertNotRateLimited(rule);
 
-  const emargements = PIN_PATTERN.test(pin)
-    ? await prisma.emargement.findMany({
-        where: {
-          validationCode: pin,
-          slot: {
-            trainingSession: {
-              status: {
-                notIn: [SESSION_STATUS.TERMINEE, SESSION_STATUS.ANNULEE],
+  const openSessionFilter = {
+    trainingSession: {
+      status: {
+        notIn: [SESSION_STATUS.TERMINEE, SESSION_STATUS.ANNULEE],
+      },
+    },
+  };
+
+  const [emargements, rawFormateurEmargements] = PIN_PATTERN.test(pin)
+    ? await Promise.all([
+        prisma.emargement.findMany({
+          where: { validationCode: pin, slot: openSessionFilter },
+          include: {
+            slot: { include: { trainingSession: true } },
+            inscription: { include: { trainee: true } },
+          },
+        }),
+        prisma.formateurEmargement.findMany({
+          where: {
+            validationCode: pin,
+            userId: { not: null },
+            slot: openSessionFilter,
+          },
+          include: {
+            slot: {
+              include: {
+                trainingSession: {
+                  include: { formateurs: { select: { userId: true } } },
+                },
+              },
+            },
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
               },
             },
           },
-        },
-        include: {
-          slot: { include: { trainingSession: true } },
-          inscription: { include: { trainee: true } },
-        },
-      })
-    : [];
+        }),
+      ])
+    : [[], []];
 
-  if (emargements.length === 0) {
+  // Un formateur retiré de la session ne peut plus émarger par code PIN (#4)
+  const formateurEmargements = rawFormateurEmargements.filter(
+    (
+      e
+    ): e is typeof e & {
+      userId: string;
+      user: NonNullable<typeof e.user>;
+    } =>
+      e.userId !== null &&
+      e.user !== null &&
+      isAssignedFormateur(e.userId, e.slot.trainingSession)
+  );
+
+  if (emargements.length === 0 && formateurEmargements.length === 0) {
     await registerFailure(rule);
     throw new Error("Code PIN invalide");
   }
 
-  return emargements;
+  return { emargements, formateurEmargements };
 }
 
-type PinEmargement = Awaited<ReturnType<typeof findEmargementsByPin>>[number];
+type PinData = Awaited<ReturnType<typeof findParticipantsByPin>>;
+type PinEmargement = PinData["emargements"][number];
+type PinFormateurEmargement = PinData["formateurEmargements"][number];
 
-function matchByPrefix(emargements: PinEmargement[], prefix: string) {
+function matchTraineesByPrefix(emargements: PinEmargement[], prefix: string) {
   return emargements.filter((e) =>
     normalizeString(e.inscription.trainee?.lastName || "").startsWith(prefix)
+  );
+}
+
+function matchFormateursByPrefix(
+  formateurEmargements: PinFormateurEmargement[],
+  prefix: string
+) {
+  return formateurEmargements.filter((e) =>
+    normalizeString(e.user.lastName || "").startsWith(prefix)
   );
 }
 
@@ -104,28 +186,55 @@ function toTraineeEntry(e: PinEmargement) {
   };
 }
 
-export async function getSessionDetailsByPin(pin: string) {
-  const [emargement] = await findEmargementsByPin(pin);
-
+function toFormateurEntry(e: PinFormateurEmargement) {
   return {
-    sessionTitle: emargement.slot.trainingSession.title,
-    slotLabel: emargement.slot.label,
+    emargementId: e.id,
+    slotLabel: e.slot.label,
+    sessionTitle: e.slot.trainingSession.title,
+    traineeId: e.user.id,
+    firstName: e.user.firstName || "",
+    lastName: e.user.lastName || "",
+    status: e.status,
+    kind: "formateur" as const,
   };
 }
 
-// Plusieurs stagiaires partagent le préfixe : on ne renvoie aucun nom,
-// le client doit d'abord fournir une date de naissance.
+export async function getSessionDetailsByPin(pin: string) {
+  const { emargements, formateurEmargements } =
+    await findParticipantsByPin(pin);
+  const first = emargements[0] ?? formateurEmargements[0];
+
+  return {
+    sessionTitle: first.slot.trainingSession.title,
+    slotLabel: first.slot.label,
+  };
+}
+
+// - Ambiguïté stagiaire : calculée UNIQUEMENT sur les stagiaires (#1), afin qu'un
+//   stagiaire unique sans date de naissance puisse toujours émarger.
+// - Formateurs : l'e-mail est TOUJOURS exigé avant d'exposer le nom ou valider (#3).
 export async function getTraineesByPinAndName(
   pin: string,
   lastNamePrefix: string
 ) {
   const prefix = normalizePrefix(lastNamePrefix);
-  const matched = matchByPrefix(await findEmargementsByPin(pin), prefix);
+  const { emargements, formateurEmargements } =
+    await findParticipantsByPin(pin);
 
-  if (matched.length > 1) {
-    return { requiresDob: true, trainees: [] };
-  }
-  return { requiresDob: false, trainees: matched.map(toTraineeEntry) };
+  const matchedTrainees = matchTraineesByPrefix(emargements, prefix);
+  const matchedFormateurs = matchFormateursByPrefix(
+    formateurEmargements,
+    prefix
+  );
+
+  const requiresDob = matchedTrainees.length > 1;
+  const requiresEmail = matchedFormateurs.length > 0;
+  const trainees =
+    matchedTrainees.length === 1 ? matchedTrainees.map(toTraineeEntry) : [];
+
+  return requiresEmail
+    ? { requiresDob, requiresEmail: true as const, trainees }
+    : { requiresDob, trainees };
 }
 
 export async function getTraineesByPinNameAndDob(
@@ -134,9 +243,14 @@ export async function getTraineesByPinNameAndDob(
   dateOfBirth: string
 ) {
   const prefix = normalizePrefix(lastNamePrefix);
-  const matched = matchByPrefix(await findEmargementsByPin(pin), prefix);
+  const { emargements } = await findParticipantsByPin(pin);
+  const matched = matchTraineesByPrefix(emargements, prefix);
 
-  const rule = dobRule(pin, prefix);
+  if (matched.length <= 1) {
+    throw new Error("Vérification par date de naissance non requise.");
+  }
+
+  const rule = dobRule(pin, matched);
   await assertNotRateLimited(rule);
 
   const byDob = matched.filter(
@@ -150,21 +264,81 @@ export async function getTraineesByPinNameAndDob(
   return byDob.map(toTraineeEntry);
 }
 
+export async function getFormateursByPinNameAndEmail(
+  pin: string,
+  lastNamePrefix: string,
+  email: string
+) {
+  const prefix = normalizePrefix(lastNamePrefix);
+  const { formateurEmargements } = await findParticipantsByPin(pin);
+  const matched = matchFormateursByPrefix(formateurEmargements, prefix);
+
+  if (matched.length === 0) {
+    throw new Error("Formateur introuvable pour ce code.");
+  }
+
+  const rule = emailRule(pin, matched);
+  await assertNotRateLimited(rule);
+
+  const normalized = normalizeEmail(email);
+  const byEmail = normalized
+    ? matched.filter((e) => normalizeEmail(e.user.email) === normalized)
+    : [];
+  if (byEmail.length === 0) {
+    await registerFailure(rule);
+    throw new Error("Adresse e-mail incorrecte.");
+  }
+
+  return byEmail.map(toFormateurEntry);
+}
+
 export async function validatePresencePublic(input: {
   pin: string;
   emargementId: string;
   lastNamePrefix: string;
   dateOfBirth?: string;
+  email?: string;
+  kind?: "trainee" | "formateur";
 }) {
   const prefix = normalizePrefix(input.lastNamePrefix);
-  const matched = matchByPrefix(await findEmargementsByPin(input.pin), prefix);
+  const { emargements, formateurEmargements } = await findParticipantsByPin(
+    input.pin
+  );
 
-  const target = matched.find((e) => e.id === input.emargementId);
+  if (input.kind === "formateur") {
+    const matchedFormateurs = matchFormateursByPrefix(
+      formateurEmargements,
+      prefix
+    );
+    const target = matchedFormateurs.find((e) => e.id === input.emargementId);
+    if (!target) throw new Error("Formateur introuvable pour ce code.");
+
+    // L'e-mail est TOUJOURS vérifié côté serveur pour un formateur (#3)
+    const rule = emailRule(input.pin, matchedFormateurs);
+    await assertNotRateLimited(rule);
+    const normalized = normalizeEmail(input.email);
+    if (!normalized || normalizeEmail(target.user.email) !== normalized) {
+      await registerFailure(rule);
+      throw new Error("Adresse e-mail incorrecte.");
+    }
+
+    // Signature anonyme par PIN : signedById reste null (#3), formateurName figé (#6)
+    await markFormateurEmargementSigned(
+      target,
+      "pin",
+      null,
+      formatFormateurSnapshotName(target.user) || null
+    );
+    return { status: EMARGEMENT_STATUS.VALIDE };
+  }
+
+  const matchedTrainees = matchTraineesByPrefix(emargements, prefix);
+  const target = matchedTrainees.find((e) => e.id === input.emargementId);
   if (!target) throw new Error("Stagiaire introuvable pour ce code.");
 
-  // Même règle que le parcours : préfixe ambigu → date de naissance exigée
-  if (matched.length > 1) {
-    const rule = dobRule(input.pin, prefix);
+  // Ambiguïté calculée uniquement sur les stagiaires (#1)
+  if (matchedTrainees.length > 1) {
+    const rule = dobRule(input.pin, matchedTrainees);
     await assertNotRateLimited(rule);
     if (
       formatDob(target.inscription.trainee.dateOfBirth) !== input.dateOfBirth

@@ -14,6 +14,10 @@ export function ValidationContent() {
     pin,
     letters,
     dob,
+    email,
+    requiresDob,
+    requiresEmail,
+    disambiguationMode,
     filteredTrainees,
     sessionDetails,
     loading,
@@ -21,6 +25,9 @@ export function ValidationContent() {
     letterRefs,
     setPin,
     setDob,
+    setEmail,
+    setDisambiguationMode,
+    switchToFormateurEmail,
     handleVerifyPin,
     handleLetterChange,
     handleLetterKeyDown,
@@ -62,10 +69,16 @@ export function ValidationContent() {
       {step === "enter_dob" && (
         <DobStep
           dob={dob}
+          email={email}
+          requiresDob={requiresDob}
+          requiresEmail={requiresEmail}
+          mode={disambiguationMode}
           loading={loading}
           error={error}
           sessionDetails={sessionDetails}
           onDobChange={setDob}
+          onEmailChange={setEmail}
+          onModeChange={setDisambiguationMode}
           onSubmit={handleConfirmDob}
           onBack={goBack}
         />
@@ -77,6 +90,11 @@ export function ValidationContent() {
           sessionDetails={sessionDetails}
           loading={loading}
           error={error}
+          showFormateurSwitch={
+            requiresEmail &&
+            !filteredTrainees.some((t) => t.kind === "formateur")
+          }
+          onSwitchToFormateur={switchToFormateurEmail}
           onValidate={handleValidatePresence}
           onNotMe={goBack}
         />

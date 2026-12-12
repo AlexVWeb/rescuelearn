@@ -20,6 +20,7 @@ import {
 
 const LESSON_STRUCTURE = {
   microCourseCount: 1,
+  miniGameCount: 1,
   quizCount: 3,
   flashcardCount: 1,
 };
@@ -56,6 +57,7 @@ export async function generateProgressionNodeWithAi(data: {
     microCourseCount: number;
     quizCount: number;
     flashcardCount: number;
+    miniGameCount?: number;
   };
 }) {
   const { referencielId, topicIds, level, structureConfig } = data;

@@ -1,6 +1,11 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ProgressionExerciseInput } from "@/types/progression";
 import { parseYoutubeId } from "@/lib/progression/video";
+import {
+  parseMiniGameConfig,
+  type MiniGameConfig,
+} from "@/lib/progression/mini-games";
 import { getProgressionQuizBank } from "./ai-exercises";
 import {
   generateEntireTreeWithAi,
@@ -82,6 +87,7 @@ export class ProgressionAdminService {
       exercises: node.exercises.map((ex) => ({
         ...ex,
         videoUrl: ex.videoYoutubeId,
+        gameConfig: ex.gameConfig as MiniGameConfig | null,
       })),
     };
   }
@@ -224,6 +230,11 @@ export class ProgressionAdminService {
       }
 
       const video = ex.type === "VIDEO" ? parseVideoInput(ex) : null;
+      const miniGameConfig =
+        ex.type === "MINI_GAME" ? parseMiniGameConfig(ex.gameConfig) : null;
+      if (ex.type === "MINI_GAME" && !miniGameConfig) {
+        throw new Error("Configuration invalide pour un mini-jeu.");
+      }
 
       processedExercises.push({
         type: ex.type,
@@ -234,6 +245,7 @@ export class ProgressionAdminService {
         videoYoutubeId: video?.youtubeId ?? null,
         videoTitle: video?.title ?? null,
         videoDurationSec: video?.durationSec ?? null,
+        gameConfig: miniGameConfig ?? Prisma.DbNull,
       });
     }
 

@@ -76,6 +76,62 @@ describe("Prisma Extension - Recursive Decryption", () => {
     expect(decrypted.inscription.trainee.lastName).toBe("Martin");
   });
 
+  it("should decrypt nested trainee inside quizSession participants", () => {
+    const encryptedFirst = encrypt("Alice");
+    const encryptedLast = encrypt("Durand");
+
+    const mockQuizSession = {
+      id: "qs1",
+      participants: [
+        {
+          id: "p1",
+          nickname: "Alice D.",
+          trainee: {
+            id: "t1",
+            firstName: encryptedFirst,
+            lastName: encryptedLast,
+          },
+        },
+      ],
+    };
+
+    const decrypted = decryptData(mockQuizSession, []);
+
+    expect(decrypted.participants[0].trainee.firstName).toBe("Alice");
+    expect(decrypted.participants[0].trainee.lastName).toBe("Durand");
+  });
+
+  it("should decrypt nested trainee inside quizSession.trainingSession.inscriptions", () => {
+    const encryptedFirst = encrypt("Lucas");
+    const encryptedLast = encrypt("Bernard");
+
+    const mockQuizSession = {
+      id: "qs1",
+      trainingSession: {
+        id: "ts1",
+        inscriptions: [
+          {
+            id: "ins1",
+            trainee: {
+              id: "t1",
+              firstName: encryptedFirst,
+              lastName: encryptedLast,
+            },
+          },
+        ],
+      },
+    };
+
+    const decrypted = decryptData(mockQuizSession, []);
+
+    expect(decrypted.trainingSession.inscriptions[0].trainee.firstName).toBe(
+      "Lucas"
+    );
+    expect(decrypted.trainingSession.inscriptions[0].trainee.lastName).toBe(
+      "Bernard"
+    );
+  });
+
   describe("Tenant Isolation (withOrganisme)", () => {
     it("should be defined", () => {
       const tenantPrisma = withOrganisme("org-123");

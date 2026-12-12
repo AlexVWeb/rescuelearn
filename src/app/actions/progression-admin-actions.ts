@@ -7,6 +7,7 @@ import { getAiErrorMessage } from "@/lib/gemini/errors";
 import { ProgressionAdminService } from "@/services/progression.service";
 import { z } from "zod";
 import { MAX_TOPICS_PER_GENERATION } from "@/lib/topic-coverage";
+import { miniGameConfigSchema } from "@/lib/progression/mini-games";
 
 // Helper to assert super admin
 async function assertSuperAdmin() {
@@ -137,33 +138,45 @@ export async function reorderProgressionNodesAction(
   }
 }
 
-const exerciseSaveSchema = z.object({
-  type: z.enum(["MICRO_COURSE", "QUIZ_QUESTION", "FLASHCARD", "VIDEO"]),
-  questionId: z.number().nullable().optional(),
-  learningCardId: z.number().nullable().optional(),
-  courseTitle: z.string().nullable().optional(),
-  courseContent: z.string().nullable().optional(),
-  videoUrl: z.string().nullable().optional(),
-  videoTitle: z.string().max(200).nullable().optional(),
-  videoDurationSec: z.number().int().nullable().optional(),
-  _newQuestion: z
-    .object({
-      text: z.string(),
-      options: z.array(z.string()),
-      correctAnswer: z.string(),
-      explanation: z.string().optional(),
-      topicId: z.string().optional(),
-    })
-    .optional(),
-  _newFlashcard: z
-    .object({
-      theme: z.string(),
-      info: z.string(),
-      reference: z.string(),
-      niveau: z.string(),
-    })
-    .optional(),
-});
+const exerciseSaveSchema = z
+  .object({
+    type: z.enum([
+      "MICRO_COURSE",
+      "QUIZ_QUESTION",
+      "FLASHCARD",
+      "VIDEO",
+      "MINI_GAME",
+    ]),
+    questionId: z.number().nullable().optional(),
+    learningCardId: z.number().nullable().optional(),
+    courseTitle: z.string().nullable().optional(),
+    courseContent: z.string().nullable().optional(),
+    videoUrl: z.string().nullable().optional(),
+    videoTitle: z.string().max(200).nullable().optional(),
+    videoDurationSec: z.number().int().nullable().optional(),
+    gameConfig: miniGameConfigSchema.nullable().optional(),
+    _newQuestion: z
+      .object({
+        text: z.string(),
+        options: z.array(z.string()),
+        correctAnswer: z.string(),
+        explanation: z.string().optional(),
+        topicId: z.string().optional(),
+      })
+      .optional(),
+    _newFlashcard: z
+      .object({
+        theme: z.string(),
+        info: z.string(),
+        reference: z.string(),
+        niveau: z.string(),
+      })
+      .optional(),
+  })
+  .refine((ex) => ex.type !== "MINI_GAME" || ex.gameConfig, {
+    message: "Mini-jeu incomplet",
+    path: ["gameConfig"],
+  });
 
 export async function saveProgressionNodeExercisesAction(
   nodeId: string,
@@ -197,6 +210,7 @@ const aiGenSchema = z
       microCourseCount: z.number().min(0).max(10),
       quizCount: z.number().min(0).max(10),
       flashcardCount: z.number().min(0).max(10),
+      miniGameCount: z.number().min(0).max(2).optional(),
     }),
   })
   .refine((d) => d.topic?.trim() || d.topicIds?.length, {

@@ -2,6 +2,7 @@
 
 import { getUserContext } from "@/lib/context";
 import { logger } from "@/lib/logger";
+import { miniGameAnswerSchema } from "@/lib/progression/mini-games";
 import { z } from "zod";
 import {
   ProgressionPlayError,
@@ -66,6 +67,59 @@ export async function answerExerciseAction(
     return { success: true, data };
   } catch (error) {
     logger.error("Erreur answerExerciseAction:", error);
+    return { success: false, error: playErrorMessage(error) };
+  }
+}
+
+const miniGameRefSchema = z.object({
+  attemptId: z.string().min(1),
+  exerciseId: z.string().min(1),
+});
+
+export async function startMiniGameAction(
+  values: z.infer<typeof miniGameRefSchema>
+) {
+  try {
+    const parsed = miniGameRefSchema.safeParse(values);
+    if (!parsed.success) {
+      return { success: false, error: "Mini-jeu invalide." };
+    }
+    const user = await getUserContext();
+    const data = await ProgressionPlayerService.startMiniGame(
+      user.id,
+      parsed.data.attemptId,
+      parsed.data.exerciseId
+    );
+    return { success: true, data };
+  } catch (error) {
+    logger.error("Erreur startMiniGameAction:", error);
+    return { success: false, error: playErrorMessage(error) };
+  }
+}
+
+const answerMiniGameSchema = miniGameRefSchema.extend({
+  answer: miniGameAnswerSchema,
+});
+
+export async function answerMiniGameAction(
+  values: z.infer<typeof answerMiniGameSchema>
+) {
+  try {
+    const parsed = answerMiniGameSchema.safeParse(values);
+    if (!parsed.success) {
+      return { success: false, error: "Réponse invalide." };
+    }
+    const user = await getUserContext();
+    const { attemptId, exerciseId, answer } = parsed.data;
+    const data = await ProgressionPlayerService.answerMiniGame(
+      user.id,
+      attemptId,
+      exerciseId,
+      answer
+    );
+    return { success: true, data };
+  } catch (error) {
+    logger.error("Erreur answerMiniGameAction:", error);
     return { success: false, error: playErrorMessage(error) };
   }
 }

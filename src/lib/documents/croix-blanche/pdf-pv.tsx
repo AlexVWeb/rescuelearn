@@ -1,6 +1,12 @@
 import React from "react";
-import { Document, Page, View, Text, StyleSheet } from "@react-pdf/renderer";
+import { Document, View, Text, StyleSheet } from "@react-pdf/renderer";
 import dayjs from "dayjs";
+import type {
+  ResolvedChromeConfig,
+  TemplateVariableValues,
+} from "@/lib/document-builder";
+import { SharedChromePage } from "@/lib/document-builder/pdf/SharedChromePage";
+import { resolvePdfFont } from "@/lib/document-builder/pdf/pdf-styles";
 import type { Slot, Inscription } from "@/app/admin/training/types";
 import { downloadPdfDocument } from "@/app/admin/training/lib/pdf-download";
 
@@ -137,12 +143,29 @@ export interface PvPageProps {
   };
   /** Cf. documentHeaderLines() */
   headerLines: string[];
+  templateConfig?: ResolvedChromeConfig;
+  templateAssets?: Record<string, string>;
+  templateVariables?: TemplateVariableValues;
+  organismeLogoBase64?: string | null;
 }
+
+const PV_COLUMNS = [
+  { label: "Civilité\nM/Mme", width: "10%" },
+  { label: "Nom", width: "20%" },
+  { label: "Prénom", width: "20%" },
+  { label: "Date et lieu de naissance", width: "20%" },
+  { label: "Evaluation (*)", width: "15%" },
+  { label: "N°\ndu diplôme", width: "15%" },
+] as const;
 
 const PvPage: React.FC<PvPageProps> = ({
   session,
   inscriptions,
   headerLines,
+  templateConfig,
+  templateAssets,
+  templateVariables,
+  organismeLogoBase64,
 }) => {
   const startDateStr = session.startDate
     ? dayjs(session.startDate).format("DD/MM/YYYY")
@@ -151,7 +174,6 @@ const PvPage: React.FC<PvPageProps> = ({
     ? dayjs(session.endDate).format("DD/MM/YYYY")
     : "_______________";
 
-  // Calculate stats
   const total = inscriptions.length;
   const valides = inscriptions.filter(
     (i) => i.attestationResult === "acquis"
@@ -159,42 +181,69 @@ const PvPage: React.FC<PvPageProps> = ({
   const nonValides = inscriptions.filter(
     (i) => i.attestationResult === "non_acquis"
   ).length;
-  const formationContinue = 0; // Or calculate if needed
+  const formationContinue = 0;
+
+  const theme = templateConfig?.theme;
+  const boldFont = theme ? resolvePdfFont(theme.fontFamily, "bold") : undefined;
+  const boldItalicFont = theme
+    ? resolvePdfFont(theme.fontFamily, "bold", true)
+    : undefined;
+  const showLegacyHeader = !templateConfig;
 
   return (
-    <Page size="A4" style={styles.page}>
-      <Text style={styles.mainTitle}>PROCES VERBAL DE LA FORMATION</Text>
+    <SharedChromePage
+      size="A4"
+      basePaddingTop={30}
+      basePaddingBottom={30}
+      basePaddingHorizontal={30}
+      templateConfig={templateConfig}
+      logoBase64={organismeLogoBase64}
+      templateAssets={templateAssets}
+      templateVariables={templateVariables}
+    >
+      <Text
+        style={[
+          styles.mainTitle,
+          theme
+            ? {
+                color: theme.primaryColor,
+                fontFamily: boldFont,
+                fontWeight: "normal",
+              }
+            : {},
+        ]}
+      >
+        PROCES VERBAL DE LA FORMATION
+      </Text>
 
-      {/* En-tête saisi par l'organisme (comité, fédération, association…) */}
-      {headerLines.map((line, idx) => (
-        <Text key={idx} style={styles.subTitle}>
-          {line}
-        </Text>
-      ))}
+      {showLegacyHeader &&
+        headerLines.map((line, idx) => (
+          <Text key={idx} style={styles.subTitle}>
+            {line}
+          </Text>
+        ))}
 
-      {/* Trainees Table */}
-      <View style={styles.table}>
-        <View style={[styles.tableRow, styles.tableHeader]}>
-          <View style={[styles.tableCol, { width: "10%" }]}>
-            <Text style={styles.tableCellHeader}>Civilité{"\n"}M/Mme</Text>
-          </View>
-          <View style={[styles.tableCol, { width: "20%" }]}>
-            <Text style={styles.tableCellHeader}>Nom</Text>
-          </View>
-          <View style={[styles.tableCol, { width: "20%" }]}>
-            <Text style={styles.tableCellHeader}>Prénom</Text>
-          </View>
-          <View style={[styles.tableCol, { width: "20%" }]}>
-            <Text style={styles.tableCellHeader}>
-              Date et lieu de naissance
-            </Text>
-          </View>
-          <View style={[styles.tableCol, { width: "15%" }]}>
-            <Text style={styles.tableCellHeader}>Evaluation (*)</Text>
-          </View>
-          <View style={[styles.tableCol, { width: "15%" }]}>
-            <Text style={styles.tableCellHeader}>N°{"\n"}du diplôme</Text>
-          </View>
+      <View
+        style={[
+          styles.table,
+          theme ? { borderColor: theme.secondaryColor } : {},
+        ]}
+      >
+        <View style={[styles.tableRow, styles.tableHeader]} wrap={false}>
+          {PV_COLUMNS.map((col, idx) => (
+            <View key={idx} style={[styles.tableCol, { width: col.width }]}>
+              <Text
+                style={[
+                  styles.tableCellHeader,
+                  boldFont
+                    ? { fontFamily: boldFont, fontWeight: "normal" }
+                    : {},
+                ]}
+              >
+                {col.label}
+              </Text>
+            </View>
+          ))}
         </View>
 
         {inscriptions.map((inscription, idx) => {
@@ -210,63 +259,42 @@ const PvPage: React.FC<PvPageProps> = ({
           else if (inscription.attestationResult === "non_acquis")
             evalStr = "I";
 
+          const cells = [
+            inscription.trainee?.civility || "",
+            inscription.trainee?.lastName || "",
+            inscription.trainee?.firstName || "",
+            dobStr,
+            evalStr,
+            "",
+          ];
+
           return (
-            <View style={styles.tableRow} key={idx}>
-              <View style={[styles.tableCol, { width: "10%" }]}>
-                <Text style={styles.tableCell}>
-                  {inscription.trainee?.civility || ""}
-                </Text>
-              </View>
-              <View style={[styles.tableCol, { width: "20%" }]}>
-                <Text style={styles.tableCell}>
-                  {inscription.trainee?.lastName || ""}
-                </Text>
-              </View>
-              <View style={[styles.tableCol, { width: "20%" }]}>
-                <Text style={styles.tableCell}>
-                  {inscription.trainee?.firstName || ""}
-                </Text>
-              </View>
-              <View style={[styles.tableCol, { width: "20%" }]}>
-                <Text style={styles.tableCell}>{dobStr}</Text>
-              </View>
-              <View style={[styles.tableCol, { width: "15%" }]}>
-                <Text style={styles.tableCell}>{evalStr}</Text>
-              </View>
-              <View style={[styles.tableCol, { width: "15%" }]}>
-                <Text style={styles.tableCell}></Text>
-              </View>
+            <View style={styles.tableRow} key={idx} wrap={false}>
+              {PV_COLUMNS.map((col, ci) => (
+                <View key={ci} style={[styles.tableCol, { width: col.width }]}>
+                  <Text style={styles.tableCell}>{cells[ci]}</Text>
+                </View>
+              ))}
             </View>
           );
         })}
-        {/* Render a few empty rows if the list is small to match the look */}
+
         {Array.from({ length: Math.max(0, 10 - inscriptions.length) }).map(
           (_, idx) => (
-            <View style={styles.tableRow} key={`empty-${idx}`}>
-              <View style={[styles.tableCol, { width: "10%", height: 20 }]}>
-                <Text style={styles.tableCell}></Text>
-              </View>
-              <View style={[styles.tableCol, { width: "20%", height: 20 }]}>
-                <Text style={styles.tableCell}></Text>
-              </View>
-              <View style={[styles.tableCol, { width: "20%", height: 20 }]}>
-                <Text style={styles.tableCell}></Text>
-              </View>
-              <View style={[styles.tableCol, { width: "20%", height: 20 }]}>
-                <Text style={styles.tableCell}></Text>
-              </View>
-              <View style={[styles.tableCol, { width: "15%", height: 20 }]}>
-                <Text style={styles.tableCell}></Text>
-              </View>
-              <View style={[styles.tableCol, { width: "15%", height: 20 }]}>
-                <Text style={styles.tableCell}></Text>
-              </View>
+            <View style={styles.tableRow} key={`empty-${idx}`} wrap={false}>
+              {PV_COLUMNS.map((col, ci) => (
+                <View
+                  key={ci}
+                  style={[styles.tableCol, { width: col.width, height: 20 }]}
+                >
+                  <Text style={styles.tableCell}></Text>
+                </View>
+              ))}
             </View>
           )
         )}
       </View>
 
-      {/* Meta Info */}
       <View style={styles.metaRow}>
         <Text style={styles.metaText}>
           Session du {startDateStr} au {endDateStr}
@@ -280,7 +308,18 @@ const PvPage: React.FC<PvPageProps> = ({
         * Préciser : Apte : A - Inapte : I - R : révision
       </Text>
 
-      <Text style={styles.signatureText}>
+      <Text
+        style={[
+          styles.signatureText,
+          boldItalicFont
+            ? {
+                fontFamily: boldItalicFont,
+                fontWeight: "normal",
+                fontStyle: "normal",
+              }
+            : {},
+        ]}
+      >
         Nom et signature du ou des formateur(s)
       </Text>
 
@@ -291,63 +330,46 @@ const PvPage: React.FC<PvPageProps> = ({
         Certificats reçu le : ________________________
       </Text>
 
-      {/* Summary Table */}
-      <View style={styles.summaryTable}>
+      <View style={styles.summaryTable} wrap={false}>
         <View style={styles.summaryRow}>
           <View style={styles.summaryColLabel}>
-            <Text style={styles.summaryLabelText}>Nombre de participants</Text>
+            <Text
+              style={[
+                styles.summaryLabelText,
+                boldFont ? { fontFamily: boldFont, fontWeight: "normal" } : {},
+              ]}
+            >
+              Nombre de participants
+            </Text>
           </View>
           <View style={styles.summaryColValue}>
             <Text style={styles.summaryValueText}>{total}</Text>
           </View>
         </View>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryColLabel}>
-            <Text
-              style={[
-                styles.summaryLabelText,
-                { fontWeight: "normal", textAlign: "left" },
-              ]}
-            >
-              Validé
-            </Text>
+        {[
+          { label: "Validé", value: valides },
+          { label: "Non validé", value: nonValides },
+          { label: "Formation continue", value: formationContinue },
+        ].map((item) => (
+          <View style={styles.summaryRow} key={item.label}>
+            <View style={styles.summaryColLabel}>
+              <Text
+                style={[
+                  styles.summaryLabelText,
+                  { fontWeight: "normal", textAlign: "left" },
+                  theme ? { fontFamily: resolvePdfFont(theme.fontFamily) } : {},
+                ]}
+              >
+                {item.label}
+              </Text>
+            </View>
+            <View style={styles.summaryColValue}>
+              <Text style={styles.summaryValueText}>{item.value}</Text>
+            </View>
           </View>
-          <View style={styles.summaryColValue}>
-            <Text style={styles.summaryValueText}>{valides}</Text>
-          </View>
-        </View>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryColLabel}>
-            <Text
-              style={[
-                styles.summaryLabelText,
-                { fontWeight: "normal", textAlign: "left" },
-              ]}
-            >
-              Non validé
-            </Text>
-          </View>
-          <View style={styles.summaryColValue}>
-            <Text style={styles.summaryValueText}>{nonValides}</Text>
-          </View>
-        </View>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryColLabel}>
-            <Text
-              style={[
-                styles.summaryLabelText,
-                { fontWeight: "normal", textAlign: "left" },
-              ]}
-            >
-              Formation continue
-            </Text>
-          </View>
-          <View style={styles.summaryColValue}>
-            <Text style={styles.summaryValueText}>{formationContinue}</Text>
-          </View>
-        </View>
+        ))}
       </View>
-    </Page>
+    </SharedChromePage>
   );
 };
 

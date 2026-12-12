@@ -110,7 +110,7 @@ export default function ProgresserPage() {
       {hearts <= 0 && (
         <div
           role="status"
-          className="mx-auto mb-6 max-w-2xl rounded-3xl border-2 border-rose-100 bg-rose-50 p-4 text-center text-sm font-bold text-rose-800"
+          className="mx-auto mb-6 max-w-2xl rounded-3xl border-2 border-rose-100 bg-rose-50 p-4 text-center text-sm font-bold text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200"
         >
           💔 Plus de vies !
           {nextHeartAt
@@ -121,8 +121,8 @@ export default function ProgresserPage() {
 
       <div className="mx-auto max-w-2xl py-4">
         {levels.length === 0 ? (
-          <div className="text-muted-foreground flex flex-col items-center justify-center rounded-3xl border-2 border-dashed p-8 text-center">
-            <p className="text-lg font-semibold text-gray-700">
+          <div className="text-muted-foreground flex flex-col items-center justify-center rounded-3xl border-2 border-dashed p-8 text-center dark:border-slate-800 dark:bg-slate-900/40">
+            <p className="text-lg font-semibold text-gray-700 dark:text-slate-200">
               Aucun arbre disponible
             </p>
             <p className="text-sm">

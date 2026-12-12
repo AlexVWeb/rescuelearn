@@ -16,6 +16,10 @@ vi.mock("./prisma", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
+    quizParticipant: {
+      updateMany: vi.fn(),
+    },
+    $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   },
 }));
 
@@ -91,6 +95,12 @@ describe("RetentionService", () => {
           inscriptions: {
             updateMany: { where: {}, data: { accessTokenHash: null } },
           },
+          quizParticipations: {
+            updateMany: {
+              where: {},
+              data: { nickname: "Stagiaire #t1" },
+            },
+          },
         }),
       })
     );
@@ -114,6 +124,10 @@ describe("RetentionService", () => {
 
     await RetentionService.purgeExpiredTrainees();
 
+    expect(prisma.quizParticipant.updateMany).toHaveBeenCalledWith({
+      where: { traineeId: "t1" },
+      data: { nickname: "Stagiaire #t1" },
+    });
     expect(prisma.trainee.delete).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "t1" },

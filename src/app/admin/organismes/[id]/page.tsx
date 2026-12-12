@@ -10,6 +10,10 @@ import { OrganismeDetailClient } from "./organisme-detail-client";
 import { CopyButton } from "@/components/copy-button";
 import { requireSuperAdmin } from "@/lib/context";
 import { getOrganismeModules } from "@/lib/organisme-modules/service";
+import {
+  buildOrganismeTemplateVariables,
+  getOrganismeTemplatesData,
+} from "@/lib/document-builder/service";
 
 export default async function OrganismeDetailPage({
   params,
@@ -19,13 +23,19 @@ export default async function OrganismeDetailPage({
   await requireSuperAdmin();
   const { id } = await params;
 
-  const [organismeResult, membersResult, invitationsResult, modules] =
-    await Promise.all([
-      getOrganismeByIdAction(id),
-      getOrganismeMembersAction(id),
-      getPendingInvitationsAction(id),
-      getOrganismeModules(id),
-    ]);
+  const [
+    organismeResult,
+    membersResult,
+    invitationsResult,
+    modules,
+    templatesData,
+  ] = await Promise.all([
+    getOrganismeByIdAction(id),
+    getOrganismeMembersAction(id),
+    getPendingInvitationsAction(id),
+    getOrganismeModules(id),
+    getOrganismeTemplatesData(id),
+  ]);
 
   if (!organismeResult.success || !organismeResult.data) {
     notFound();
@@ -42,6 +52,14 @@ export default async function OrganismeDetailPage({
           role: inv.role || "FORMATEUR",
         }))
       : [];
+
+  const documentTemplates = {
+    shared: templatesData.shared,
+    templates: templatesData.templates,
+    assets: templatesData.assets,
+    assetsBase64: templatesData.assetsBase64,
+    organismeVariables: buildOrganismeTemplateVariables(organisme),
+  };
 
   return (
     <div className="space-y-6">
@@ -71,6 +89,7 @@ export default async function OrganismeDetailPage({
         invitations={invitations}
         logoBase64={logoBase64}
         modules={modules}
+        documentTemplates={documentTemplates}
         canManageAvailability
       />
     </div>

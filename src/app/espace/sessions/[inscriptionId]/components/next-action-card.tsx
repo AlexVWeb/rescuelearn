@@ -9,6 +9,7 @@ import {
   EVALUATION_DETAIL,
   RemindersForm,
 } from "./evaluations-card";
+import { LiveQuizCard } from "./live-quiz-card";
 import { PrepareCard } from "./prepare-card";
 import { SignSlotCard } from "./sign-slot-card";
 
@@ -37,6 +38,9 @@ export function NextActionCard({
           slot={action.slot}
         />
       );
+
+    case "live-quiz":
+      return <LiveQuizCard inscriptionId={inscriptionId} quiz={action.quiz} />;
 
     case "prepare":
       return (

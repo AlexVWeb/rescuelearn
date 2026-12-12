@@ -44,6 +44,7 @@ export interface Slot {
   startTime: string;
   endTime: string;
   trainingSessionId: string;
+  formateurEmargements?: FormateurEmargement[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -120,6 +121,24 @@ export interface Emargement {
   updatedAt?: Date;
 }
 
+export type FormateurSignedVia = "self" | "pin" | "admin";
+
+export interface FormateurEmargement {
+  id: string;
+  userId: string | null;
+  slotId: string;
+  validationCode?: string | null;
+  codeSentAt?: Date | null;
+  validatedAt: Date | null;
+  status: EmargementStatus;
+  signedVia?: FormateurSignedVia | string | null;
+  signedById?: string | null;
+  formateurName?: string | null;
+  user?: SessionFormateurUser | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
 export interface Inscription {
   id: string;
   traineeId: string;
@@ -189,8 +208,20 @@ export interface ExternalTraining {
   updatedAt: Date;
 }
 
+export interface InscriptionQuizScoreSummary {
+  quizSessionId: string;
+  quizTitle: string;
+  label: string | null;
+  purpose: string | null;
+  accuracyPercent: number;
+  correctCount: number;
+  totalQuestions: number;
+  passed: boolean;
+}
+
 export interface InscriptionWithSession extends Inscription {
   trainingSession: TrainingSession;
+  quizScores?: InscriptionQuizScoreSummary[];
 }
 
 export interface TraineeWithHistory extends Trainee {

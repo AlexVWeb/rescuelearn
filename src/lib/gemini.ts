@@ -21,3 +21,12 @@ export {
   analyzeChapterTopics,
 } from "./gemini/analysis";
 export type { AnalyzedTopic } from "./gemini/analysis";
+export {
+  generatePracticeScenarioIdeasWithAi,
+  structurePracticeScenarioWithAi,
+  parseEvaluationReportWithAi,
+} from "./gemini/practice-scenarios";
+export type {
+  GeneratedPracticeScenario,
+  ParsedEvaluationDraft,
+} from "./gemini/practice-scenarios";

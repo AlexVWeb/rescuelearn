@@ -6,12 +6,28 @@ import {
   Text,
   Image,
   StyleSheet,
+  renderToBuffer,
 } from "@react-pdf/renderer";
 import dayjs from "dayjs";
+import type {
+  ResolvedChromeConfig,
+  TemplateVariableValues,
+} from "@/lib/document-builder";
+import {
+  SharedChromePage,
+  type TemplateRenderOptions,
+} from "@/lib/document-builder/pdf/SharedChromePage";
+import { resolvePdfFont } from "@/lib/document-builder/pdf/pdf-styles";
 import { Slot, Inscription } from "../types";
 import { FisePsePages } from "./pdf-fise-pse";
 import { formatFormateurName } from "./formateurs";
 import { downloadPdfDocument } from "./pdf-download";
+import {
+  resolvePscFiseData,
+  resolvePseFiseData,
+  type ResolvedPscFiseData,
+  type SessionPracticeData,
+} from "@/lib/training/practice-schemas";
 
 // ──────────────────────────────────────────────────────────────────────────
 // STYLES
@@ -139,14 +155,23 @@ interface FisePageProps {
   organismeLogoBase64?: string | null;
   /** En-tête saisi par l'organisme, cf. documentHeaderLines() */
   headerLines?: string[];
+  practiceData?: SessionPracticeData;
+  templateConfig?: ResolvedChromeConfig;
+  grilleTemplateConfig?: ResolvedChromeConfig;
+  templateAssets?: Record<string, string>;
+  templateVariables?: TemplateVariableValues;
 }
 
-const FisePage: React.FC<FisePageProps> = ({
+const FisePage: React.FC<FisePageProps & { pscFise?: ResolvedPscFiseData }> = ({
   session,
   inscription,
   formateur,
   organismeLogoBase64,
   headerLines = [],
+  pscFise,
+  templateConfig,
+  templateAssets,
+  templateVariables,
 }) => {
   const dateStr = session.startDate
     ? dayjs(session.startDate).format("DD/MM/YYYY")
@@ -160,20 +185,35 @@ const FisePage: React.FC<FisePageProps> = ({
     ? dayjs(inscription.trainee.dateOfBirth).format("DD/MM/YYYY")
     : "";
 
-  return (
-    <Page size="A4" style={styles.page}>
-      {/* ── HEADER ──────────────────────────────────────────────────────────── */}
-      <View style={styles.headerLogoContainer}>
-        {organismeLogoBase64 && (
-          <Image src={organismeLogoBase64} style={styles.headerLogo} />
-        )}
-      </View>
+  const theme = templateConfig?.theme;
+  const boldFont = theme ? resolvePdfFont(theme.fontFamily, "bold") : undefined;
+  const titleAccent = theme
+    ? {
+        color: theme.primaryColor,
+        fontFamily: boldFont,
+        fontWeight: "normal" as const,
+      }
+    : {};
+  const sectionAccent = theme ? { borderColor: theme.secondaryColor } : {};
+  const labelAccent = boldFont
+    ? { fontFamily: boldFont, fontWeight: "normal" as const }
+    : {};
 
-      <Text style={styles.mainTitle}>
+  const body = (
+    <>
+      {!templateConfig && (
+        <View style={styles.headerLogoContainer}>
+          {organismeLogoBase64 && (
+            <Image src={organismeLogoBase64} style={styles.headerLogo} />
+          )}
+        </View>
+      )}
+
+      <Text style={[styles.mainTitle, titleAccent]}>
         FICHE DE RENSEIGNEMENTS, DE SUIVI ET D'EVALUATION
       </Text>
 
-      {headerLines.length > 0 && (
+      {!templateConfig && headerLines.length > 0 && (
         <View style={styles.metaRow}>
           {headerLines.map((line, idx) => (
             <Text key={idx} style={styles.metaText}>
@@ -183,25 +223,27 @@ const FisePage: React.FC<FisePageProps> = ({
         </View>
       )}
 
-      <Text style={styles.subTitle}>FORMATION EN PREMIERS SECOURS CITOYEN</Text>
+      <Text style={[styles.subTitle, titleAccent]}>
+        FORMATION EN PREMIERS SECOURS CITOYEN
+      </Text>
 
       {/* ── STAGE SECTION ───────────────────────────────────────────────────── */}
-      <View style={styles.section}>
+      <View style={[styles.section, sectionAccent]}>
         <View style={styles.grayBar}>
-          <Text style={styles.verticalText}>STAGE</Text>
+          <Text style={[styles.verticalText, titleAccent]}>STAGE</Text>
         </View>
         <View style={styles.contentCol}>
           <View style={[styles.row, { minHeight: 45 }]}>
             <View style={[styles.cell, { flex: 2 }, styles.borderRight]}>
-              <Text style={styles.cellLabel}>Lieu :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Lieu :</Text>
               <Text style={styles.cellValue}>{session.location}</Text>
             </View>
             <View style={[styles.cell, { flex: 1 }, styles.borderRight]}>
-              <Text style={styles.cellLabel}>Date :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Date :</Text>
               <Text style={styles.cellValue}>{dateStr}</Text>
             </View>
             <View style={[styles.cell, { flex: 2 }]}>
-              <Text style={styles.cellLabel}>Formateur :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Formateur :</Text>
               <Text style={styles.cellValue}>{formateurName}</Text>
             </View>
           </View>
@@ -209,34 +251,36 @@ const FisePage: React.FC<FisePageProps> = ({
       </View>
 
       {/* ── PARTICIPANT SECTION ─────────────────────────────────────────────── */}
-      <View style={styles.section}>
+      <View style={[styles.section, sectionAccent]}>
         <View style={styles.grayBar}>
-          <Text style={styles.verticalText}>PARTICIPANT</Text>
+          <Text style={[styles.verticalText, titleAccent]}>PARTICIPANT</Text>
         </View>
         <View style={styles.contentCol}>
           {/* Row 1 */}
           <View style={[styles.row, styles.borderBottom]}>
             <View style={[styles.cell, { flex: 1.5 }, styles.borderRight]}>
-              <Text style={styles.cellLabel}>Nom :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Nom :</Text>
               <Text style={styles.cellValue}>
                 {inscription.trainee?.lastName ?? ""}
               </Text>
             </View>
             <View style={[styles.cell, { flex: 1.5 }, styles.borderRight]}>
-              <Text style={styles.cellLabel}>Prénom :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Prénom :</Text>
               <Text style={styles.cellValue}>
                 {inscription.trainee?.firstName ?? ""}
               </Text>
             </View>
             <View style={[styles.cell, { flex: 2 }]}>
-              <Text style={styles.cellLabel}>Date et lieu de naissance :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>
+                Date et lieu de naissance :
+              </Text>
               <Text style={styles.cellValue}>{dobStr}</Text>
             </View>
           </View>
           {/* Row 2 */}
           <View style={[styles.row, styles.borderBottom]}>
             <View style={[styles.cell, { flex: 1 }]}>
-              <Text style={styles.cellLabel}>Adresse :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Adresse :</Text>
               <Text style={styles.cellValue}>
                 {inscription.trainee?.address ?? ""}
               </Text>
@@ -245,13 +289,13 @@ const FisePage: React.FC<FisePageProps> = ({
           {/* Row 3 */}
           <View style={[styles.row, styles.borderBottom]}>
             <View style={[styles.cell, { flex: 2 }, styles.borderRight]}>
-              <Text style={styles.cellLabel}>Email :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Email :</Text>
               <Text style={styles.cellValue}>
                 {inscription.trainee?.email ?? ""}
               </Text>
             </View>
             <View style={[styles.cell, { flex: 1 }]}>
-              <Text style={styles.cellLabel}>Téléphone :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>Téléphone :</Text>
               <Text style={styles.cellValue}>
                 {inscription.trainee?.phone ?? ""}
               </Text>
@@ -260,7 +304,9 @@ const FisePage: React.FC<FisePageProps> = ({
           {/* Row 4 */}
           <View style={[styles.row]}>
             <View style={[styles.cell, { flex: 1 }]}>
-              <Text style={styles.cellLabel}>Autorisation parentale :</Text>
+              <Text style={[styles.cellLabel, labelAccent]}>
+                Autorisation parentale :
+              </Text>
               <Text style={styles.cellValue}></Text>
             </View>
           </View>
@@ -308,9 +354,11 @@ const FisePage: React.FC<FisePageProps> = ({
         </View>
       </View>
 
-      <View style={[styles.section, { marginBottom: 0 }]}>
+      <View style={[styles.section, { marginBottom: 0 }, sectionAccent]}>
         <View style={styles.grayBar}>
-          <Text style={styles.verticalText}>EVALUATION DU PARTICIPANT</Text>
+          <Text style={[styles.verticalText, titleAccent]}>
+            EVALUATION DU PARTICIPANT
+          </Text>
         </View>
         <View style={[styles.contentCol, { flexDirection: "row" }]}>
           {/* Left (Questions + Boxes) */}
@@ -323,10 +371,14 @@ const FisePage: React.FC<FisePageProps> = ({
                 </Text>
               </View>
               <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10 }}></Text>
+                <Text style={{ fontSize: 10, fontWeight: "bold" }}>
+                  {pscFise?.attendedAllPhases === true ? "X" : ""}
+                </Text>
               </View>
               <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10 }}></Text>
+                <Text style={{ fontSize: 10, fontWeight: "bold" }}>
+                  {pscFise?.attendedAllPhases === false ? "X" : ""}
+                </Text>
               </View>
             </View>
             {/* Row 2 */}
@@ -338,10 +390,14 @@ const FisePage: React.FC<FisePageProps> = ({
                 </Text>
               </View>
               <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10 }}></Text>
+                <Text style={{ fontSize: 10, fontWeight: "bold" }}>
+                  {pscFise?.performedAllWorkshops === true ? "X" : ""}
+                </Text>
               </View>
               <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10 }}></Text>
+                <Text style={{ fontSize: 10, fontWeight: "bold" }}>
+                  {pscFise?.performedAllWorkshops === false ? "X" : ""}
+                </Text>
               </View>
             </View>
             {/* Row 3 */}
@@ -353,10 +409,14 @@ const FisePage: React.FC<FisePageProps> = ({
                 </Text>
               </View>
               <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10 }}></Text>
+                <Text style={{ fontSize: 10, fontWeight: "bold" }}>
+                  {pscFise?.participatedInScenario === true ? "X" : ""}
+                </Text>
               </View>
               <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10 }}></Text>
+                <Text style={{ fontSize: 10, fontWeight: "bold" }}>
+                  {pscFise?.participatedInScenario === false ? "X" : ""}
+                </Text>
               </View>
             </View>
             {/* Row 4 */}
@@ -371,7 +431,11 @@ const FisePage: React.FC<FisePageProps> = ({
               >
                 <Text style={styles.evalText}>Thème de mise en situation</Text>
               </View>
-              <View style={{ flex: 1 }}></View>
+              <View style={{ flex: 1, padding: 6, justifyContent: "center" }}>
+                <Text style={styles.evalText}>
+                  {pscFise?.scenarioTheme ?? ""}
+                </Text>
+              </View>
             </View>
             {/* Row 5 */}
             <View style={[styles.row, { minHeight: 45 }]}>
@@ -381,26 +445,73 @@ const FisePage: React.FC<FisePageProps> = ({
                 </Text>
                 <Text style={styles.evalText}>(si 3 cases oui cochées)</Text>
               </View>
-              <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10, fontWeight: "bold" }}>OUI</Text>
+              <View
+                style={[
+                  styles.evalBox,
+                  pscFise?.certificateDelivered === true
+                    ? { backgroundColor: "#e2e8f0" }
+                    : {},
+                ]}
+              >
+                <Text style={{ fontSize: 9, fontWeight: "bold" }}>
+                  {pscFise?.certificateDelivered === true ? "[X] OUI" : "OUI"}
+                </Text>
               </View>
-              <View style={styles.evalBox}>
-                <Text style={{ fontSize: 10, fontWeight: "bold" }}>NON</Text>
+              <View
+                style={[
+                  styles.evalBox,
+                  pscFise?.certificateDelivered === false
+                    ? { backgroundColor: "#e2e8f0" }
+                    : {},
+                ]}
+              >
+                <Text style={{ fontSize: 9, fontWeight: "bold" }}>
+                  {pscFise?.certificateDelivered === false ? "[X] NON" : "NON"}
+                </Text>
               </View>
             </View>
           </View>
 
           {/* Right (Observations) */}
-          <View style={{ width: 120, borderLeft: "1 solid #000" }}></View>
+          <View style={{ width: 120, borderLeft: "1 solid #000", padding: 6 }}>
+            {pscFise?.observations ? (
+              <Text style={{ fontSize: 8.5, lineHeight: 1.3 }}>
+                {pscFise.observations}
+              </Text>
+            ) : null}
+          </View>
         </View>
       </View>
 
       {/* ── SIGNATURE ────────────────────────────────────────────────────────── */}
       <View style={{ marginTop: 20, paddingLeft: 10 }}>
-        <Text style={{ fontSize: 10, fontWeight: "bold" }}>
+        <Text style={[{ fontSize: 10, fontWeight: "bold" }, labelAccent]}>
           SIGNATURE ET NOM DU FORMATEUR
         </Text>
       </View>
+    </>
+  );
+
+  if (templateConfig) {
+    return (
+      <SharedChromePage
+        size="A4"
+        basePaddingTop={30}
+        basePaddingBottom={30}
+        basePaddingHorizontal={30}
+        templateConfig={templateConfig}
+        logoBase64={organismeLogoBase64}
+        templateAssets={templateAssets}
+        templateVariables={templateVariables}
+      >
+        {body}
+      </SharedChromePage>
+    );
+  }
+
+  return (
+    <Page size="A4" style={styles.page}>
+      {body}
     </Page>
   );
 };
@@ -415,13 +526,32 @@ const FisePage: React.FC<FisePageProps> = ({
 const FiseContent: React.FC<FisePageProps> = ({
   equipePedagogique,
   responsablePedagogique,
+  practiceData,
   ...props
 }) => {
   const level = props.session.type;
+  const traineeEvals = practiceData
+    ? practiceData.evaluations.filter(
+        (ev) => ev.inscriptionId === props.inscription.id
+      )
+    : [];
+  const followUp = practiceData
+    ? (practiceData.followUps.find(
+        (f) => f.inscriptionId === props.inscription.id
+      ) ?? null)
+    : null;
+
   if (level === "PSE1" || level === "PSE2") {
     const equipe = equipePedagogique?.length
       ? equipePedagogique
       : [formatFormateurName(props.formateur)].filter(Boolean);
+    const pseFise = practiceData
+      ? resolvePseFiseData({
+          level,
+          evaluations: traineeEvals,
+          followUp,
+        })
+      : undefined;
     return (
       <FisePsePages
         level={level}
@@ -429,10 +559,28 @@ const FiseContent: React.FC<FisePageProps> = ({
         inscription={props.inscription}
         equipePedagogique={equipe}
         responsablePedagogique={responsablePedagogique}
+        pseFise={pseFise}
+        organismeLogoBase64={props.organismeLogoBase64}
+        templateConfig={props.templateConfig}
+        grilleTemplateConfig={props.grilleTemplateConfig}
+        templateAssets={props.templateAssets}
+        templateVariables={props.templateVariables}
       />
     );
   }
-  return <FisePage {...props} />;
+
+  const pscFise = practiceData
+    ? resolvePscFiseData({
+        emargements: props.inscription.emargements,
+        slotIds: props.session.slots.map((s) => s.id),
+        attestationResult: props.inscription.attestationResult,
+        evaluations: traineeEvals,
+        scenariosById: new Map(practiceData.scenarios.map((s) => [s.id, s])),
+        followUp,
+      })
+    : undefined;
+
+  return <FisePage {...props} pscFise={pscFise} />;
 };
 
 /**
@@ -467,6 +615,11 @@ interface MultipleFiseDocumentProps {
   organismeLogoBase64?: string | null;
   /** En-tête saisi par l'organisme, cf. documentHeaderLines() */
   headerLines?: string[];
+  practiceData?: SessionPracticeData;
+  templateConfig?: ResolvedChromeConfig;
+  grilleTemplateConfig?: ResolvedChromeConfig;
+  templateAssets?: Record<string, string>;
+  templateVariables?: TemplateVariableValues;
 }
 
 export const MultipleFiseDocument: React.FC<MultipleFiseDocumentProps> = ({
@@ -477,6 +630,11 @@ export const MultipleFiseDocument: React.FC<MultipleFiseDocumentProps> = ({
   responsablePedagogique,
   organismeLogoBase64,
   headerLines,
+  practiceData,
+  templateConfig,
+  grilleTemplateConfig,
+  templateAssets,
+  templateVariables,
 }) => (
   <Document>
     {inscriptions.map((inscription, index) => (
@@ -489,6 +647,11 @@ export const MultipleFiseDocument: React.FC<MultipleFiseDocumentProps> = ({
         responsablePedagogique={responsablePedagogique}
         organismeLogoBase64={organismeLogoBase64}
         headerLines={headerLines}
+        practiceData={practiceData}
+        templateConfig={templateConfig}
+        grilleTemplateConfig={grilleTemplateConfig}
+        templateAssets={templateAssets}
+        templateVariables={templateVariables}
       />
     ))}
   </Document>
@@ -522,22 +685,22 @@ export function downloadAllFisePDF(props: MultipleFiseDocumentProps) {
 // ALTERNATIVE: Direct generation functions (if you prefer programmatic export)
 // ──────────────────────────────────────────────────────────────────────────
 
-/**
- * For direct PDF generation without React component rendering:
- * Use renderToString or renderToFile from @react-pdf/renderer
- */
-import { renderToBuffer } from "@react-pdf/renderer";
-
 export async function generateFisePDFBuffer(
   session: {
     title: string;
+    type?: string;
     location: string;
     startDate: Date | null;
     slots: Slot[];
   },
   inscription: Inscription,
   formateur: { lastName: string | null; firstName: string | null },
-  organismeLogoBase64?: string | null
+  organismeLogoBase64?: string | null,
+  options?: TemplateRenderOptions & {
+    headerLines?: string[];
+    grilleTemplateConfig?: ResolvedChromeConfig;
+    practiceData?: SessionPracticeData;
+  }
 ): Promise<Buffer> {
   const doc = (
     <SingleFiseDocument
@@ -545,6 +708,12 @@ export async function generateFisePDFBuffer(
       inscription={inscription}
       formateur={formateur}
       organismeLogoBase64={organismeLogoBase64}
+      headerLines={options?.headerLines}
+      practiceData={options?.practiceData}
+      templateConfig={options?.templateConfig}
+      grilleTemplateConfig={options?.grilleTemplateConfig}
+      templateAssets={options?.templateAssets}
+      templateVariables={options?.templateVariables}
     />
   );
   return await renderToBuffer(doc);
@@ -553,13 +722,18 @@ export async function generateFisePDFBuffer(
 export async function generateAllFisePDFBuffer(
   session: {
     title: string;
+    type?: string;
     location: string;
     startDate: Date | null;
     slots: Slot[];
   },
   inscriptions: Inscription[],
   formateur: { lastName: string | null; firstName: string | null },
-  organismeLogoBase64?: string | null
+  organismeLogoBase64?: string | null,
+  options?: TemplateRenderOptions & {
+    headerLines?: string[];
+    practiceData?: SessionPracticeData;
+  }
 ): Promise<Buffer> {
   const doc = (
     <MultipleFiseDocument
@@ -567,6 +741,11 @@ export async function generateAllFisePDFBuffer(
       inscriptions={inscriptions}
       formateur={formateur}
       organismeLogoBase64={organismeLogoBase64}
+      headerLines={options?.headerLines}
+      practiceData={options?.practiceData}
+      templateConfig={options?.templateConfig}
+      templateAssets={options?.templateAssets}
+      templateVariables={options?.templateVariables}
     />
   );
   return await renderToBuffer(doc);
