@@ -3,9 +3,11 @@ import { logger } from "@/lib/logger";
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import {
   updateEmargementStatus,
+  updateFormateurEmargementStatus,
   generateSlotPin,
   generateSessionPin,
   bulkUpdateEmargementStatus,
@@ -23,6 +25,11 @@ export interface UseEmargementReturn {
   setIsAutoRefresh: (value: boolean) => void;
   handleStatusChange: (
     inscriptionId: string,
+    slotId: string,
+    status: EmargementStatus
+  ) => Promise<void>;
+  handleFormateurStatusChange: (
+    userId: string,
     slotId: string,
     status: EmargementStatus
   ) => Promise<void>;
@@ -84,25 +91,33 @@ export function useEmargement({
         void fetchToken();
       }, refreshMs);
 
+      const handleRealtimeChange = (payload: {
+        new: Partial<EmargementRealtimeRecord>;
+        old: Partial<EmargementRealtimeRecord>;
+      }) => {
+        const currentSlots = slotsRef.current;
+        const newSlotId = payload.new.slotId;
+        const oldSlotId = payload.old.slotId;
+
+        if (
+          (newSlotId && currentSlots.some((s) => s.id === newSlotId)) ||
+          (oldSlotId && currentSlots.some((s) => s.id === oldSlotId))
+        ) {
+          router.refresh();
+        }
+      };
+
       channel = client
         .channel("emargement_changes")
         .on<EmargementRealtimeRecord>(
           "postgres_changes",
           { event: "*", schema: "public", table: "Emargement" },
-          (payload) => {
-            const currentSlots = slotsRef.current;
-            const newSlotId = (payload.new as Partial<EmargementRealtimeRecord>)
-              .slotId;
-            const oldSlotId = (payload.old as Partial<EmargementRealtimeRecord>)
-              .slotId;
-
-            if (
-              (newSlotId && currentSlots.some((s) => s.id === newSlotId)) ||
-              (oldSlotId && currentSlots.some((s) => s.id === oldSlotId))
-            ) {
-              router.refresh();
-            }
-          }
+          handleRealtimeChange
+        )
+        .on<EmargementRealtimeRecord>(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "FormateurEmargement" },
+          handleRealtimeChange
         )
         .subscribe();
     };
@@ -127,6 +142,27 @@ export function useEmargement({
       router.refresh();
     } catch (error) {
       logger.error(error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFormateurStatusChange(
+    userId: string,
+    slotId: string,
+    status: EmargementStatus
+  ) {
+    setLoading(true);
+    try {
+      await updateFormateurEmargementStatus(userId, slotId, status);
+      router.refresh();
+    } catch (error) {
+      logger.error(error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Impossible de modifier l'émargement du formateur"
+      );
     } finally {
       setLoading(false);
     }
@@ -194,6 +230,7 @@ export function useEmargement({
     isAutoRefresh,
     setIsAutoRefresh,
     handleStatusChange,
+    handleFormateurStatusChange,
     handleBulkStatusChange,
     handleGeneratePin,
     handleGenerateSessionPin,

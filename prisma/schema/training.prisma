@@ -175,14 +175,15 @@ model TrainingGroup {
 }
 
 model Slot {
-  id                String          @id @default(cuid())
-  label             String
-  date              DateTime        @db.Date
-  startTime         String
-  endTime           String
-  trainingSessionId String
-  emargements       Emargement[]
-  trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  id                   String                @id @default(cuid())
+  label                String
+  date                 DateTime              @db.Date
+  startTime            String
+  endTime              String
+  trainingSessionId    String
+  emargements          Emargement[]
+  formateurEmargements FormateurEmargement[]
+  trainingSession      TrainingSession       @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
 }
 
 model Trainee {
@@ -283,6 +284,32 @@ model Emargement {
   slot           Slot        @relation(fields: [slotId], references: [id], onDelete: Cascade)
 
   @@unique([inscriptionId, slotId])
+}
+
+model FormateurEmargement {
+  id             String    @id @default(cuid())
+  status         String    @default("en_attente")
+  validationCode String?
+  codeSentAt     DateTime?
+  validatedAt    DateTime?
+  // "self" | "pin" | "admin" : preuve de l'origine de la signature
+  signedVia      String?
+  signedById     String?
+  // Copie figée du nom : préserve la preuve Qualiopi si le compte User est supprimé
+  formateurName  String?
+  slotId         String
+  userId         String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  slot           Slot      @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  user           User?     @relation("FormateurEmargements", fields: [userId], references: [id], onDelete: SetNull)
+  signedBy       User?     @relation("FormateurEmargementSigners", fields: [signedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, slotId])
+  @@index([slotId])
+  @@index([userId])
+  @@index([signedById])
+  @@index([validationCode])
 }
 
 model SessionDocument {

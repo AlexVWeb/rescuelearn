@@ -87,6 +87,7 @@ interface SessionWorkspaceProps {
   practiceData: SessionPracticeData;
   quizData?: SessionQuizData;
   canAnimateQuiz?: boolean;
+  canManageAllFormateurs?: boolean;
   currentUserId?: string | null;
 }
 
@@ -110,6 +111,7 @@ export function SessionWorkspace({
   practiceData,
   quizData,
   canAnimateQuiz = false,
+  canManageAllFormateurs = false,
   currentUserId = null,
 }: SessionWorkspaceProps) {
   const pathname = usePathname();
@@ -260,6 +262,14 @@ export function SessionWorkspace({
       }
     }
   }
+  for (const slot of slots) {
+    for (const emargement of slot.formateurEmargements ?? []) {
+      if (emargement.status !== EMARGEMENT_STATUS.EN_ATTENTE) {
+        recordedEmargementsBySlot[slot.id] =
+          (recordedEmargementsBySlot[slot.id] ?? 0) + 1;
+      }
+    }
+  }
 
   const sectionContent: Record<SessionSection, ReactNode> = {
     programme: (
@@ -311,6 +321,9 @@ export function SessionWorkspace({
         sessionStatus={session.status}
         slots={slots}
         inscriptions={inscriptions}
+        formateurs={assignedFormateurs}
+        currentUserId={currentUserId}
+        canManageAllFormateurs={canManageAllFormateurs}
         formateur={formateur}
         organismeLogoBase64={organismeLogoBase64}
         documentTemplates={documentTemplates}
@@ -384,6 +397,7 @@ export function SessionWorkspace({
         }}
         inscriptions={inscriptions}
         formateur={formateur}
+        assignedFormateurs={assignedFormateurs}
         signing={attestationSigning}
         equipePedagogique={assignedFormateurs
           .map(formatFormateurName)

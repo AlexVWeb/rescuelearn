@@ -33,7 +33,11 @@ import { downloadFisePDF, downloadAllFisePDF } from "../../../../lib/pdf-fise";
 import { downloadPvPDF } from "@/lib/documents/croix-blanche/pdf-pv";
 import { generateEmargementPDF } from "../../../../lib/pdf-emargement";
 import { downloadQuizBilanPDF } from "../../../../lib/pdf-quiz-bilan";
-import type { Inscription, Slot } from "../../../../types";
+import type {
+  Inscription,
+  SessionFormateurUser,
+  Slot,
+} from "../../../../types";
 import type { AttestationSigning } from "@/app/admin/training/actions";
 import type { SessionPracticeData } from "@/lib/training/practice-schemas";
 import type { SessionQuizData } from "@/lib/training/quiz-schemas";
@@ -68,6 +72,7 @@ interface DocumentsSectionProps {
   };
   inscriptions: Inscription[];
   formateur: { lastName: string | null; firstName: string | null };
+  assignedFormateurs?: SessionFormateurUser[];
   signing: AttestationSigning;
   equipePedagogique?: string[];
   responsablePedagogique?: string;
@@ -82,6 +87,7 @@ export function DocumentsSection({
   session,
   inscriptions,
   formateur,
+  assignedFormateurs,
   signing,
   equipePedagogique,
   responsablePedagogique,
@@ -209,6 +215,7 @@ export function DocumentsSection({
       disabled: empty || session.slots.length === 0,
       run: () =>
         generateEmargementPDF(session, session.slots, inscriptions, {
+          formateurs: assignedFormateurs,
           organismeLogoBase64,
           templateConfig: emargementTemplateConfig,
           templateAssets,

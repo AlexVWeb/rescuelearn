@@ -1,3 +1,7 @@
+export type ParticipantKind = "trainee" | "formateur";
+
+export type DisambiguationMode = "dob" | "email";
+
 export interface TraineeEntry {
   emargementId: string;
   slotLabel: string;
@@ -6,6 +10,7 @@ export interface TraineeEntry {
   firstName: string;
   lastName: string;
   status: string;
+  kind?: ParticipantKind;
 }
 
 export interface SessionDetails {

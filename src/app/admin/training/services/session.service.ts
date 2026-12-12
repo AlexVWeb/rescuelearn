@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { assertAttestationsNotSigned } from "@/lib/attestation-signature";
+import { formatFormateurSnapshotName } from "../lib/formateurs";
 import {
   CreateTrainingSessionInput,
   UpdateTrainingSessionInput,
@@ -162,6 +163,11 @@ export class TrainingSessionService {
       include: {
         slots: {
           orderBy: { date: "asc" },
+          include: {
+            formateurEmargements: {
+              include: { user: { select: USER_SUMMARY } },
+            },
+          },
         },
         inscriptions: {
           include: {
@@ -219,17 +225,94 @@ export class TrainingSessionService {
       throw new Error("Au moins un formateur doit être affecté");
     }
 
-    if (!(await areMembers(uniqueIds, organismeId))) {
+    const members = await prisma.member.findMany({
+      where: { organizationId: organismeId, userId: { in: uniqueIds } },
+      select: {
+        userId: true,
+        user: { select: { firstName: true, lastName: true, email: true } },
+      },
+    });
+    const memberById = new Map(members.map((m) => [m.userId, m.user]));
+    if (!uniqueIds.every((userId) => memberById.has(userId))) {
       throw new Error("Formateur invalide pour cet organisme");
     }
 
+    // Récupère les créneaux ayant déjà un PIN actif afin de le propager
+    // aux nouveaux formateurs sans invalider le code déjà communiqué.
+    const slotsWithActivePin = await prisma.slot.findMany({
+      where: { trainingSessionId: id },
+      select: {
+        id: true,
+        emargements: {
+          where: { validationCode: { not: null } },
+          select: { validationCode: true, codeSentAt: true },
+          take: 1,
+        },
+        formateurEmargements: {
+          where: { validationCode: { not: null } },
+          select: { validationCode: true, codeSentAt: true },
+          take: 1,
+        },
+      },
+    });
+
+    const activePinOps = slotsWithActivePin.flatMap((slot) => {
+      const active = slot.emargements[0] ?? slot.formateurEmargements[0];
+      if (!active?.validationCode) return [];
+      return [
+        prisma.formateurEmargement.createMany({
+          data: uniqueIds.map((userId) => {
+            const u = memberById.get(userId);
+            return {
+              slotId: slot.id,
+              userId,
+              formateurName: u ? formatFormateurSnapshotName(u) || null : null,
+              validationCode: active.validationCode,
+              codeSentAt: active.codeSentAt,
+            };
+          }),
+          skipDuplicates: true,
+        }),
+        prisma.formateurEmargement.updateMany({
+          where: {
+            slotId: slot.id,
+            userId: { in: uniqueIds },
+            validationCode: null,
+          },
+          data: {
+            validationCode: active.validationCode,
+            codeSentAt: active.codeSentAt,
+          },
+        }),
+      ];
+    });
+
     await prisma.$transaction([
       prisma.trainingSessionFormateur.deleteMany({
-        where: { trainingSessionId: id },
+        where: { trainingSessionId: id, userId: { notIn: uniqueIds } },
       }),
       prisma.trainingSessionFormateur.createMany({
         data: uniqueIds.map((userId) => ({ trainingSessionId: id, userId })),
+        skipDuplicates: true,
       }),
+      // Nettoie les lignes en attente des formateurs retirés…
+      prisma.formateurEmargement.deleteMany({
+        where: {
+          slot: { trainingSessionId: id },
+          userId: { notIn: uniqueIds },
+          status: "en_attente",
+        },
+      }),
+      // …et efface le PIN de leurs lignes déjà enregistrées (absent/validé)
+      // afin qu'un formateur retiré ne puisse plus signer par code PIN.
+      prisma.formateurEmargement.updateMany({
+        where: {
+          slot: { trainingSessionId: id },
+          userId: { notIn: uniqueIds },
+        },
+        data: { validationCode: null, codeSentAt: null },
+      }),
+      ...activePinOps,
       // Les groupes dont le référent est retiré de la session perdent leur référent
       prisma.trainingGroup.updateMany({
         where: { trainingSessionId: id, formateurId: { notIn: uniqueIds } },

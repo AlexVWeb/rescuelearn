@@ -4,7 +4,12 @@ import { AttestationDocument } from "@/app/admin/training/lib/pdf-attestation-fi
 import { EmargementDocument } from "@/app/admin/training/lib/pdf-emargement";
 import { FicheEvaluationDocument } from "@/app/admin/training/lib/pdf-fiche-evaluation-formative-PSC";
 import { MultipleFiseDocument } from "@/app/admin/training/lib/pdf-fise";
-import type { Inscription, Slot } from "@/app/admin/training/types";
+import {
+  EMARGEMENT_STATUS,
+  type Inscription,
+  type SessionFormateurUser,
+  type Slot,
+} from "@/app/admin/training/types";
 import { PvDocument } from "@/lib/documents/croix-blanche/pdf-pv";
 import type { TemplateId } from "@/lib/documents/catalog";
 import {
@@ -94,6 +99,21 @@ function sampleInscriptions(): Inscription[] {
 
 const FORMATEUR = { lastName: "Durand", firstName: "Paul" };
 
+const SAMPLE_FORMATEURS: SessionFormateurUser[] = [
+  {
+    id: "formateur-1",
+    firstName: "Paul",
+    lastName: "Durand",
+    email: "paul.durand@exemple.fr",
+  },
+  {
+    id: "formateur-2",
+    firstName: "Claire",
+    lastName: "Bernard",
+    email: "claire.bernard@exemple.fr",
+  },
+];
+
 function sampleSession(type: string, location: string) {
   const slots = sampleSlots();
   return {
@@ -133,11 +153,26 @@ export async function buildTemplatePreview(
   switch (id) {
     case "emargement": {
       const session = sampleSession("PSC", location);
+      const previewSlots: Slot[] = session.slots.map((slot, index) => ({
+        ...slot,
+        formateurEmargements:
+          index === 0
+            ? SAMPLE_FORMATEURS.map((user) => ({
+                id: `preview-fem-${user.id}`,
+                userId: user.id,
+                slotId: slot.id,
+                status: EMARGEMENT_STATUS.VALIDE,
+                validatedAt: slot.date,
+                user,
+              }))
+            : [],
+      }));
       return pdf(
         <EmargementDocument
           session={session}
-          slots={session.slots}
+          slots={previewSlots}
           inscriptions={inscriptions}
+          formateurs={SAMPLE_FORMATEURS}
           organismeLogoBase64={logoBase64}
           templateConfig={templateConfig}
           templateAssets={templateAssets}

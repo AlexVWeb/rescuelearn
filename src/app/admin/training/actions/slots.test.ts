@@ -18,6 +18,9 @@ const mockPrisma = vi.hoisted(() => ({
   emargement: {
     count: vi.fn(),
   },
+  formateurEmargement: {
+    count: vi.fn(),
+  },
   $transaction: vi.fn(),
 }));
 
@@ -266,6 +269,8 @@ describe("Slot Actions", () => {
         organismeId: "org-1",
         status: "planifiée",
       });
+      mockPrisma.emargement.count.mockResolvedValue(0);
+      mockPrisma.formateurEmargement.count.mockResolvedValue(0);
     });
 
     it("supprime tous les créneaux de la session", async () => {
@@ -298,6 +303,38 @@ describe("Slot Actions", () => {
           status: { not: "en_attente" },
         },
       });
+      expect(mockPrisma.slot.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("refuse si seuls des émargements formateurs sont enregistrés", async () => {
+      mockPrisma.emargement.count.mockResolvedValue(0);
+      mockPrisma.formateurEmargement.count.mockResolvedValue(2);
+
+      const result = await resetSlots("s1");
+
+      expect(result.success).toBe(false);
+      expect(!result.success && result.error).toMatch(
+        /^2 émargements sont déjà enregistrés/
+      );
+      expect(mockPrisma.formateurEmargement.count).toHaveBeenCalledWith({
+        where: {
+          slot: { trainingSessionId: "s1" },
+          status: { not: "en_attente" },
+        },
+      });
+      expect(mockPrisma.slot.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("cumule les émargements stagiaires et formateurs enregistrés", async () => {
+      mockPrisma.emargement.count.mockResolvedValue(1);
+      mockPrisma.formateurEmargement.count.mockResolvedValue(2);
+
+      const result = await resetSlots("s1");
+
+      expect(result.success).toBe(false);
+      expect(!result.success && result.error).toMatch(
+        /^3 émargements sont déjà enregistrés/
+      );
       expect(mockPrisma.slot.deleteMany).not.toHaveBeenCalled();
     });
 

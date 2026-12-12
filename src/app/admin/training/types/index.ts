@@ -44,6 +44,7 @@ export interface Slot {
   startTime: string;
   endTime: string;
   trainingSessionId: string;
+  formateurEmargements?: FormateurEmargement[];
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -116,6 +117,24 @@ export interface Emargement {
   status: EmargementStatus;
   // "portail" | "pin" | "formateur"
   signedVia?: string | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export type FormateurSignedVia = "self" | "pin" | "admin";
+
+export interface FormateurEmargement {
+  id: string;
+  userId: string | null;
+  slotId: string;
+  validationCode?: string | null;
+  codeSentAt?: Date | null;
+  validatedAt: Date | null;
+  status: EmargementStatus;
+  signedVia?: FormateurSignedVia | string | null;
+  signedById?: string | null;
+  formateurName?: string | null;
+  user?: SessionFormateurUser | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
