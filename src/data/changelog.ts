@@ -10,6 +10,21 @@ export interface ChangelogItem {
 
 export const changelogData: ChangelogItem[] = [
   {
+    id: "emargement-formateurs-session",
+    title: "Émargement des Formateurs sur les Sessions",
+    description:
+      "Les formateurs affectés à une session peuvent désormais émarger leur présence sur chaque créneau, directement depuis le tableau d'émargement ou via le code PIN de la salle, avec reprise automatique sur la feuille d'émargement PDF.",
+    date: "2026-12-12",
+    status: "completed",
+    category: "feature",
+    details: [
+      "Nouvelle section « Formateurs » affichée sous les stagiaires dans le tableau d'émargement, alignée sur les mêmes créneaux et synchronisée en temps réel en co-animation.",
+      "Émargement autonome possible par code PIN ou QR Code depuis la page de validation, sans signature manuscrite obligatoire.",
+      "Respect des règles de traçabilité Qualiopi : chaque formateur pointe sa propre présence, tandis que les administrateurs de l'organisme peuvent ajuster l'ensemble de l'équipe pédagogique.",
+      "Intégration automatique de la section « Formateurs » sous les stagiaires dans l'export PDF de la feuille d'émargement (et conservation de l'historique si un formateur est remplacé en cours de session).",
+    ],
+  },
+  {
     id: "rendu-markdown-cartes-memo",
     title: "Mise en Forme des Cartes Mémo et Flashcards",
     description:

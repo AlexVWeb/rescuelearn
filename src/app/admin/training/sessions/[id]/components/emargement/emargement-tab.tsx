@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Download, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Slot, Inscription } from "../../../../types";
+import { Slot, Inscription, SessionFormateurUser } from "../../../../types";
 import { generateEmargementPDF } from "../../../../lib/pdf-emargement";
+import { buildFormateurEmargementRows } from "../../../../lib/formateurs";
 import {
   buildSessionTemplateVariables,
   resolveEffectiveChromeForRender,
@@ -23,6 +24,9 @@ export interface EmargementTabProps {
   sessionStatus?: string;
   slots: Slot[];
   inscriptions: Inscription[];
+  formateurs?: SessionFormateurUser[];
+  currentUserId?: string | null;
+  canManageAllFormateurs?: boolean;
   formateur?: { lastName: string | null; firstName: string | null };
   organismeLogoBase64?: string | null;
   documentTemplates?: OrganismeTemplatesClientData;
@@ -36,6 +40,9 @@ export function EmargementTab({
   sessionStatus,
   slots,
   inscriptions,
+  formateurs = [],
+  currentUserId = null,
+  canManageAllFormateurs = false,
   formateur,
   organismeLogoBase64,
   documentTemplates,
@@ -47,12 +54,16 @@ export function EmargementTab({
     isAutoRefresh,
     setIsAutoRefresh,
     handleStatusChange,
+    handleFormateurStatusChange,
     handleBulkStatusChange,
     handleGeneratePin,
     handleGenerateSessionPin,
   } = useEmargement({ sessionId, slots });
 
-  if (slots.length === 0 || inscriptions.length === 0) {
+  const hasFormateurs =
+    buildFormateurEmargementRows(formateurs, slots).length > 0;
+
+  if (slots.length === 0 || (inscriptions.length === 0 && !hasFormateurs)) {
     const missingSlots = slots.length === 0;
     return (
       <div className="bg-muted/20 flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-10 text-center">
@@ -126,6 +137,7 @@ export function EmargementTab({
                 slots,
                 inscriptions,
                 {
+                  formateurs,
                   organismeLogoBase64,
                   templateConfig: resolveEffectiveChromeForRender(
                     documentTemplates,
@@ -149,9 +161,13 @@ export function EmargementTab({
       <EmargementTable
         slots={slots}
         inscriptions={inscriptions}
+        formateurs={formateurs}
+        currentUserId={currentUserId}
+        canManageAllFormateurs={canManageAllFormateurs}
         loading={loading}
         isClosed={isClosed}
         onStatusChange={handleStatusChange}
+        onFormateurStatusChange={handleFormateurStatusChange}
         onBulkStatusChange={handleBulkStatusChange}
         onGeneratePin={handleGeneratePin}
       />

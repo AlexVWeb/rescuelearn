@@ -17,6 +17,14 @@ const mockPrisma = vi.hoisted(() => ({
     deleteMany: vi.fn(),
     createMany: vi.fn(),
   },
+  formateurEmargement: {
+    deleteMany: vi.fn(),
+    updateMany: vi.fn(),
+    createMany: vi.fn(),
+  },
+  slot: {
+    findMany: vi.fn(),
+  },
   trainingGroup: {
     updateMany: vi.fn(),
   },
@@ -335,7 +343,25 @@ describe("TrainingSessionService", () => {
       expect(mockPrisma.trainingSession.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: "s1", organismeId: "org-1" },
-          include: expect.any(Object),
+          include: expect.objectContaining({
+            slots: expect.objectContaining({
+              orderBy: { date: "asc" },
+              include: {
+                formateurEmargements: {
+                  include: {
+                    user: {
+                      select: {
+                        id: true,
+                        firstName: true,
+                        lastName: true,
+                        email: true,
+                      },
+                    },
+                  },
+                },
+              },
+            }),
+          }),
         })
       );
     });
@@ -351,6 +377,7 @@ describe("TrainingSessionService", () => {
   describe("setFormateurs", () => {
     beforeEach(() => {
       mockPrisma.$transaction.mockResolvedValue([]);
+      mockPrisma.slot.findMany.mockResolvedValue([]);
     });
 
     it("refuses while attestations are signed", async () => {
@@ -368,15 +395,27 @@ describe("TrainingSessionService", () => {
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it("replaces the assigned formateurs", async () => {
+    it("updates assigned formateurs differentially and cleans only pending trainer attendance for removed trainers", async () => {
       mockPrisma.trainingSession.findFirst.mockResolvedValue({
         id: "s1",
         status: "planifiée",
       });
       mockPrisma.member.findMany.mockResolvedValue([
-        { userId: "u1" },
-        { userId: "u2" },
+        {
+          userId: "u1",
+          user: { firstName: "Paul", lastName: "Durand", email: "p@s.fr" },
+        },
+        {
+          userId: "u2",
+          user: { firstName: "Claire", lastName: "Bernard", email: "c@s.fr" },
+        },
       ]);
+      mockPrisma.formateurEmargement.deleteMany.mockReturnValue(
+        "cleanup-pending-emargements"
+      );
+      mockPrisma.formateurEmargement.updateMany.mockReturnValue(
+        "clear-removed-pins"
+      );
 
       await TrainingSessionService.setFormateurs(
         "s1",
@@ -386,12 +425,15 @@ describe("TrainingSessionService", () => {
 
       expect(mockPrisma.member.findMany).toHaveBeenCalledWith({
         where: { organizationId: "org-1", userId: { in: ["u1", "u2"] } },
-        select: { userId: true },
+        select: {
+          userId: true,
+          user: { select: { firstName: true, lastName: true, email: true } },
+        },
       });
       expect(
         mockPrisma.trainingSessionFormateur.deleteMany
       ).toHaveBeenCalledWith({
-        where: { trainingSessionId: "s1" },
+        where: { trainingSessionId: "s1", userId: { notIn: ["u1", "u2"] } },
       });
       expect(
         mockPrisma.trainingSessionFormateur.createMany
@@ -400,8 +442,90 @@ describe("TrainingSessionService", () => {
           { trainingSessionId: "s1", userId: "u1" },
           { trainingSessionId: "s1", userId: "u2" },
         ],
+        skipDuplicates: true,
+      });
+      expect(mockPrisma.formateurEmargement.deleteMany).toHaveBeenCalledWith({
+        where: {
+          slot: { trainingSessionId: "s1" },
+          userId: { notIn: ["u1", "u2"] },
+          status: "en_attente",
+        },
+      });
+      // #4 : efface le PIN des lignes déjà enregistrées des formateurs retirés
+      expect(mockPrisma.formateurEmargement.updateMany).toHaveBeenCalledWith({
+        where: {
+          slot: { trainingSessionId: "s1" },
+          userId: { notIn: ["u1", "u2"] },
+        },
+        data: { validationCode: null, codeSentAt: null },
       });
       expect(mockPrisma.$transaction).toHaveBeenCalledOnce();
+      expect(mockPrisma.$transaction.mock.calls[0][0]).toContain(
+        "cleanup-pending-emargements"
+      );
+      expect(mockPrisma.$transaction.mock.calls[0][0]).toContain(
+        "clear-removed-pins"
+      );
+    });
+
+    it("propage le PIN actif des créneaux aux nouveaux formateurs ajoutés après génération (#2)", async () => {
+      const sentAt = new Date("2026-06-10T09:00:00Z");
+      mockPrisma.trainingSession.findFirst.mockResolvedValue({
+        id: "s1",
+        status: "en_cours",
+      });
+      mockPrisma.member.findMany.mockResolvedValue([
+        {
+          userId: "u1",
+          user: { firstName: "Paul", lastName: "Durand", email: "p@s.fr" },
+        },
+        {
+          userId: "u2",
+          user: { firstName: "Claire", lastName: "Bernard", email: "c@s.fr" },
+        },
+      ]);
+      mockPrisma.slot.findMany.mockResolvedValue([
+        {
+          id: "slot-1",
+          emargements: [{ validationCode: "654321", codeSentAt: sentAt }],
+          formateurEmargements: [],
+        },
+        {
+          id: "slot-2",
+          emargements: [],
+          formateurEmargements: [],
+        },
+      ]);
+
+      await TrainingSessionService.setFormateurs("s1", ["u1", "u2"], "org-1");
+
+      expect(mockPrisma.formateurEmargement.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            slotId: "slot-1",
+            userId: "u1",
+            formateurName: "Durand Paul",
+            validationCode: "654321",
+            codeSentAt: sentAt,
+          },
+          {
+            slotId: "slot-1",
+            userId: "u2",
+            formateurName: "Bernard Claire",
+            validationCode: "654321",
+            codeSentAt: sentAt,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      expect(mockPrisma.formateurEmargement.updateMany).toHaveBeenCalledWith({
+        where: {
+          slotId: "slot-1",
+          userId: { in: ["u1", "u2"] },
+          validationCode: null,
+        },
+        data: { validationCode: "654321", codeSentAt: sentAt },
+      });
     });
 
     it("clears the referent of groups led by removed formateurs", async () => {

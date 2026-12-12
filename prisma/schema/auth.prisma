@@ -19,8 +19,10 @@ model User {
   passkeys               Passkey[]
   trainingSessions       TrainingSession[]          @relation("SessionOwner")
   responsableSessions    TrainingSession[]          @relation("SessionResponsablePedagogique")
-  sessionFormateurs      TrainingSessionFormateur[]
-  trainingGroups         TrainingGroup[]
+  sessionFormateurs          TrainingSessionFormateur[]
+  formateurEmargements       FormateurEmargement[]       @relation("FormateurEmargements")
+  signedFormateurEmargements FormateurEmargement[]       @relation("FormateurEmargementSigners")
+  trainingGroups             TrainingGroup[]
   attestationSignatures    AttestationSignature[]     @relation("AttestationSigner")
   attestationRevocations   AttestationSignature[]     @relation("AttestationRevoker")
   updatedDocumentTemplates OrganismeDocumentTemplate[] @relation("DocumentTemplateUpdater")

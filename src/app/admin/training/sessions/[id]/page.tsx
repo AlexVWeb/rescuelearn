@@ -14,6 +14,7 @@ import {
 } from "../../actions";
 import { canAnimateTrainingSession } from "../../actions/quiz-auth";
 import { getUserContext } from "@/lib/context";
+import { hasRole, UserRole } from "@/lib/roles";
 import { logger } from "@/lib/logger";
 import type { SessionPracticeData } from "@/lib/training/practice-schemas";
 import type { SessionQuizData } from "@/lib/training/quiz-schemas";
@@ -56,6 +57,7 @@ export default async function SessionDetailsPage({
   let quizData: SessionQuizData;
   let currentUserId: string | null = null;
   let canAnimateQuiz = false;
+  let canManageAllFormateurs = false;
   let evaluationActive = false;
   let quizActive = false;
   let organismeLogoBase64: string | null = null;
@@ -87,6 +89,9 @@ export default async function SessionDetailsPage({
     ]);
     const currentUser = await getUserContext();
     currentUserId = currentUser.id;
+    canManageAllFormateurs =
+      hasRole(currentUser.roles, UserRole.ADMIN_ORGANISME) ||
+      hasRole(currentUser.roles, UserRole.SUPER_ADMIN);
     canAnimateQuiz = canAnimateTrainingSession(currentUser, {
       formateurId: session.formateurId,
       formateurs: session.formateurs.map((f) => ({ userId: f.user.id })),
@@ -160,6 +165,7 @@ export default async function SessionDetailsPage({
         practiceData={practiceData}
         quizData={quizData}
         canAnimateQuiz={canAnimateQuiz}
+        canManageAllFormateurs={canManageAllFormateurs}
         currentUserId={currentUserId}
       />
     </Suspense>

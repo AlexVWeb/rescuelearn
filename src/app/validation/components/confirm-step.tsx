@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   CardContent,
@@ -13,6 +14,8 @@ interface ConfirmStepProps {
   sessionDetails: SessionDetails;
   loading: boolean;
   error: string;
+  showFormateurSwitch?: boolean;
+  onSwitchToFormateur?: () => void;
   onValidate: (emargementId: string) => void;
   onNotMe: () => void;
 }
@@ -22,6 +25,8 @@ export function ConfirmStep({
   sessionDetails,
   loading,
   error,
+  showFormateurSwitch = false,
+  onSwitchToFormateur,
   onValidate,
   onNotMe,
 }: ConfirmStepProps) {
@@ -56,8 +61,15 @@ export function ConfirmStep({
               disabled={trainee.status === "validé" || loading}
               onClick={() => onValidate(trainee.emargementId)}
             >
-              <span className="text-base font-semibold">
-                {trainee.firstName} {trainee.lastName}
+              <span className="flex items-center gap-2 text-base font-semibold">
+                <span>
+                  {trainee.firstName} {trainee.lastName}
+                </span>
+                {trainee.kind === "formateur" && (
+                  <Badge variant="secondary" className="text-[11px]">
+                    Formateur
+                  </Badge>
+                )}
               </span>
               {trainee.status === "validé" ? (
                 <span className="flex items-center gap-1 text-xs text-green-600">
@@ -75,6 +87,18 @@ export function ConfirmStep({
             </Button>
           ))}
         </div>
+
+        {showFormateurSwitch && onSwitchToFormateur && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            onClick={onSwitchToFormateur}
+            disabled={loading}
+          >
+            Je suis formateur (confirmer par e-mail)
+          </Button>
+        )}
 
         <Button
           variant="ghost"

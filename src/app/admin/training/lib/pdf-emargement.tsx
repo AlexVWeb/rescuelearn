@@ -1,19 +1,25 @@
 import React from "react";
-import {
-  Document,
-  StyleSheet,
-  Text,
-  View,
-  renderToBuffer,
-} from "@react-pdf/renderer";
+import { Document, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import dayjs from "dayjs";
 import {
   SharedChromePage,
   type TemplateRenderOptions,
 } from "@/lib/document-builder/pdf/SharedChromePage";
 import { resolvePdfFont } from "@/lib/document-builder/pdf/pdf-styles";
-import { EMARGEMENT_STATUS, type Inscription, type Slot } from "../types";
+import {
+  EMARGEMENT_STATUS,
+  type EmargementStatus,
+  type Inscription,
+  type SessionFormateurUser,
+  type Slot,
+} from "../types";
+import {
+  buildFormateurEmargementRows,
+  formatFormateurName,
+  getFormateurEmargementStatus,
+} from "./formateurs";
 import { downloadPdfDocument } from "./pdf-download";
+import { emargementPdfStyles as styles } from "./pdf-emargement-styles";
 
 export type EmargementSession = {
   title: string;
@@ -25,143 +31,15 @@ export interface EmargementDocumentProps extends TemplateRenderOptions {
   session: EmargementSession;
   slots: Slot[];
   inscriptions: Inscription[];
+  formateurs?: SessionFormateurUser[];
   organismeLogoBase64?: string | null;
 }
-
-const styles = StyleSheet.create({
-  headerBox: {
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: "#000000",
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: 12,
-  },
-  headerTitle: {
-    fontSize: 15,
-    fontWeight: "bold",
-    textAlign: "center",
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: 12,
-    marginBottom: 12,
-    fontSize: 10,
-  },
-  infoItem: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  infoLabel: {
-    fontWeight: "bold",
-  },
-  table: {
-    borderWidth: 0.75,
-    borderStyle: "solid",
-    borderColor: "#cbd5e1",
-  },
-  tableHeaderRow: {
-    flexDirection: "row",
-    backgroundColor: "#2980b9",
-  },
-  tableRow: {
-    flexDirection: "row",
-    borderTopWidth: 0.5,
-    borderTopStyle: "solid",
-    borderTopColor: "#cbd5e1",
-    minHeight: 22,
-  },
-  tableRowAlt: {
-    backgroundColor: "#f5f7fa",
-  },
-  traineeHeaderCell: {
-    width: "21%",
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    justifyContent: "center",
-    borderRightWidth: 0.5,
-    borderRightStyle: "solid",
-    borderRightColor: "#ffffff",
-  },
-  slotHeaderCell: {
-    flex: 1,
-    paddingVertical: 5,
-    paddingHorizontal: 2,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRightWidth: 0.5,
-    borderRightStyle: "solid",
-    borderRightColor: "#ffffff",
-  },
-  slotHeaderCellLast: {
-    flex: 1,
-    paddingVertical: 5,
-    paddingHorizontal: 2,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerCellText: {
-    color: "#ffffff",
-    fontWeight: "bold",
-    textAlign: "center",
-    lineHeight: 1.25,
-  },
-  traineeHeaderText: {
-    color: "#ffffff",
-    fontWeight: "bold",
-    fontSize: 8.5,
-    textAlign: "left",
-  },
-  traineeCell: {
-    width: "21%",
-    paddingVertical: 5,
-    paddingHorizontal: 6,
-    justifyContent: "center",
-    borderRightWidth: 0.5,
-    borderRightStyle: "solid",
-    borderRightColor: "#cbd5e1",
-  },
-  traineeNameText: {
-    fontSize: 9,
-    fontWeight: "bold",
-  },
-  slotCell: {
-    flex: 1,
-    paddingVertical: 5,
-    paddingHorizontal: 2,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRightWidth: 0.5,
-    borderRightStyle: "solid",
-    borderRightColor: "#cbd5e1",
-  },
-  slotCellLast: {
-    flex: 1,
-    paddingVertical: 5,
-    paddingHorizontal: 2,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  statusPresent: {
-    color: "#16a34a",
-    fontWeight: "bold",
-    textAlign: "center",
-  },
-  statusAbsent: {
-    color: "#dc2626",
-    fontWeight: "bold",
-    textAlign: "center",
-  },
-  statusEmpty: {
-    textAlign: "center",
-  },
-});
 
 export const EmargementDocument: React.FC<EmargementDocumentProps> = ({
   session,
   slots,
   inscriptions,
+  formateurs,
   organismeLogoBase64,
   templateConfig,
   templateAssets,
@@ -178,6 +56,37 @@ export const EmargementDocument: React.FC<EmargementDocumentProps> = ({
   // Adapte la taille de police pour conserver la lisibilité jusqu'à 12+ créneaux en paysage
   const slotHeaderFontSize = slots.length > 9 ? 6.5 : 7.5;
   const cellFontSize = slots.length > 9 ? 7.5 : 8.5;
+  const formateurRows = buildFormateurEmargementRows(formateurs ?? [], slots);
+
+  const renderStatusCell = (
+    slot: Slot,
+    colIndex: number,
+    status: EmargementStatus | undefined
+  ) => {
+    const isLast = colIndex === slots.length - 1;
+    const isPresent = status === EMARGEMENT_STATUS.VALIDE;
+    const isAbsent = status === EMARGEMENT_STATUS.ABSENT;
+    return (
+      <View
+        key={slot.id}
+        style={isLast ? styles.slotCellLast : styles.slotCell}
+      >
+        <Text
+          style={[
+            isPresent
+              ? styles.statusPresent
+              : isAbsent
+                ? styles.statusAbsent
+                : styles.statusEmpty,
+            isPresent || isAbsent ? boldStyle : {},
+            { fontSize: cellFontSize },
+          ]}
+        >
+          {isPresent ? "Présent" : isAbsent ? "Absent" : ""}
+        </Text>
+      </View>
+    );
+  };
 
   return (
     <Document>
@@ -276,38 +185,50 @@ export const EmargementDocument: React.FC<EmargementDocumentProps> = ({
                   </Text>
                 </View>
                 {slots.map((slot, colIndex) => {
-                  const isLast = colIndex === slots.length - 1;
                   const emargement = inscription.emargements?.find(
                     (e) => e.slotId === slot.id
                   );
-                  const isPresent =
-                    emargement?.status === EMARGEMENT_STATUS.VALIDE;
-                  const isAbsent =
-                    emargement?.status === EMARGEMENT_STATUS.ABSENT;
-                  return (
-                    <View
-                      key={slot.id}
-                      style={isLast ? styles.slotCellLast : styles.slotCell}
-                    >
-                      <Text
-                        style={[
-                          isPresent
-                            ? styles.statusPresent
-                            : isAbsent
-                              ? styles.statusAbsent
-                              : styles.statusEmpty,
-                          isPresent || isAbsent ? boldStyle : {},
-                          { fontSize: cellFontSize },
-                        ]}
-                      >
-                        {isPresent ? "Présent" : isAbsent ? "Absent" : ""}
-                      </Text>
-                    </View>
-                  );
+                  return renderStatusCell(slot, colIndex, emargement?.status);
                 })}
               </View>
             );
           })}
+
+          {formateurRows.length > 0 && (
+            <>
+              <View wrap={false} style={styles.sectionRow}>
+                <Text style={[styles.sectionRowText, boldStyle]}>
+                  Formateurs
+                </Text>
+              </View>
+              {formateurRows.map(({ user }, rowIndex) => {
+                const name = formatFormateurName(user) || user.email;
+                return (
+                  <View
+                    key={user.id}
+                    wrap={false}
+                    style={[
+                      styles.tableRow,
+                      rowIndex % 2 === 1 ? styles.tableRowAlt : {},
+                    ]}
+                  >
+                    <View style={styles.traineeCell}>
+                      <Text style={[styles.traineeNameText, boldStyle]}>
+                        {name}
+                      </Text>
+                    </View>
+                    {slots.map((slot, colIndex) =>
+                      renderStatusCell(
+                        slot,
+                        colIndex,
+                        getFormateurEmargementStatus(slot, user.id)
+                      )
+                    )}
+                  </View>
+                );
+              })}
+            </>
+          )}
         </View>
       </SharedChromePage>
     </Document>
@@ -318,13 +239,17 @@ export function generateEmargementPDF(
   session: EmargementSession,
   slots: Slot[],
   inscriptions: Inscription[],
-  options?: TemplateRenderOptions & { organismeLogoBase64?: string | null }
+  options?: TemplateRenderOptions & {
+    organismeLogoBase64?: string | null;
+    formateurs?: SessionFormateurUser[];
+  }
 ) {
   return downloadPdfDocument(
     <EmargementDocument
       session={session}
       slots={slots}
       inscriptions={inscriptions}
+      formateurs={options?.formateurs}
       organismeLogoBase64={options?.organismeLogoBase64}
       templateConfig={options?.templateConfig}
       templateAssets={options?.templateAssets}

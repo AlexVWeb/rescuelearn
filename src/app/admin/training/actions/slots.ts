@@ -95,12 +95,21 @@ export async function resetSlots(sessionId: string): Promise<ResetSlotsResult> {
   }
 
   return prisma.$transaction(async (tx) => {
-    const recorded = await tx.emargement.count({
-      where: {
-        slot: { trainingSessionId: sessionId },
-        status: { not: EMARGEMENT_STATUS.EN_ATTENTE },
-      },
-    });
+    const [recordedTrainees, recordedFormateurs] = await Promise.all([
+      tx.emargement.count({
+        where: {
+          slot: { trainingSessionId: sessionId },
+          status: { not: EMARGEMENT_STATUS.EN_ATTENTE },
+        },
+      }),
+      tx.formateurEmargement.count({
+        where: {
+          slot: { trainingSessionId: sessionId },
+          status: { not: EMARGEMENT_STATUS.EN_ATTENTE },
+        },
+      }),
+    ]);
+    const recorded = recordedTrainees + recordedFormateurs;
     if (recorded > 0) {
       return {
         success: false as const,
